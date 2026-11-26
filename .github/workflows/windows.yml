@@ -1,0 +1,71 @@
+name: Windows checks
+on:
+  push:
+    branches: [main]
+    tags: ['windows-v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm --dir windows install --frozen-lockfile
+      - run: pnpm --dir windows test
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem windows -Filter *.ps1 -Recurse -File | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors -join "`n") }
+          }
+  release:
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm --dir windows install --frozen-lockfile
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $compiler = Join-Path $env:RUNNER_TEMP 'inno'
+          curl.exe -fsSL --retry 2 --output $setup 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup download failed.' }
+          $signature = Get-AuthenticodeSignature -FilePath $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Pyrsys B.V.') {
+            throw 'Inno Setup publisher verification failed.'
+          }
+          $options = '/PORTABLE=1 /CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $compiler + '"'
+          $process = Start-Process -FilePath $setup -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Compiler setup failed ($($process.ExitCode))." }
+          $version = $env:GITHUB_REF_NAME.Substring('windows-v'.Length)
+          ./windows/setup/Build-Installer.ps1 -Compiler (Join-Path $compiler 'ISCC.exe') -Version $version
+      - name: Publish Windows prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = '.local/windows-package/CodexUsageBar-Windows-x64-Setup.exe'
+          $version = $env:GITHUB_REF_NAME.Substring('windows-'.Length)
+          gh release create $env:GITHUB_REF_NAME $setup "$setup.sha256" --verify-tag --prerelease --latest=false --title "Codex UsageBar for Windows $version" --notes-file windows/setup/ReleaseNotes.md
