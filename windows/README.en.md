@@ -18,7 +18,7 @@ Setup includes Node.js and dependencies. Leave several GB free for the locally g
 
 Starting with v0.1.2, setup and shortcuts use the project's Windows launcher. The setup wizard explains the effect on the local client's original signature. [Signing and antivirus review notes in Chinese](setup/Security.md)
 
-Starting with v0.1.1, the desktop and Start menu shortcuts check GitHub for Windows updates in the background after launch. Confirm the prompt to download the update, verify its SHA-256 checksum, and open the setup wizard. Save your work and exit Codex UsageBar before installing. To upgrade from v0.1.0, run the new installer manually once.
+Starting with v0.1.1, the desktop and Start menu shortcuts check GitHub for Windows updates in the background after launch. Confirm the prompt to download the update, verify its SHA-256 checksum, and open the setup wizard. Save your work and exit Codex UsageBar before installing. Install v0.1.12 manually once to switch from v0.1.11 or earlier to this repository’s update channel.
 
 Rerun setup after a Store client update to rebuild the local copy. Use **Settings → Apps → Installed apps → Codex UsageBar (Windows)** to uninstall. For installation failures, see `%LOCALAPPDATA%\CodexUsageBar-setup.log`.
 
@@ -30,11 +30,11 @@ Rerun setup after a Store client update to rebuild the local copy. Use **Setting
 
 If the pin is missing, check that at least one quota row is enabled in preferences and that **Codex compatibility** reports support for the pinned window. Reset-credit details are available in the regular flyout.
 
-[Regular flyout screenshot](../docs/images/windows/sidebar-quota.png) · [Pinned window screenshot](../docs/images/windows/pinned-quota.png)
+[Settings and flyout preview](../docs/images/windows/settings.png) · [Pinned window preview](../docs/images/windows/pinned-preview.png)
 
 ## Settings window
 
-After launching Codex UsageBar, click its notification-area icon to open preferences. The icon may be under the hidden-icons chevron. You can also open **Codex UsageBar Settings** from Start. Closing preferences leaves the icon running. Right-click it to open or restart Codex, or exit the tray. In the local v0.1.10 test build, preferences open centered on the screen containing the pointer and scroll vertically on shorter displays.
+After launching Codex UsageBar, click its notification-area icon to open preferences. The icon may be under the hidden-icons chevron. You can also open **Codex UsageBar Settings** from Start. Closing preferences leaves the icon running. Right-click it to open or restart Codex, or exit the tray. Preferences open centered on the screen containing the pointer and scroll vertically on shorter displays.
 
 Preferences show the installed version and let you check for and download updates or toggle startup checks. Choose short-window quota, weekly quota, reset times and countdowns, reset credits, and whether card details start expanded.
 
@@ -70,13 +70,13 @@ Run the automated checks with `pnpm --dir windows test`.
 
 ## Build and install the local test version
 
-Download the public prerelease from GitHub. Build the local v0.1.10 test installer from a workspace containing the recent changes. [Windows v0.1.12 release](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
+Download the public prerelease from GitHub. Use the commands below to build from a local checkout. [Windows v0.1.12 release](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
 
 Install Inno Setup 6.7.4, then run these commands from the repository root.
 
 ```powershell
 pnpm --dir windows install --frozen-lockfile
-./windows/setup/Build-Installer.ps1 -Compiler '<path to ISCC.exe>' -Version 0.1.10
+./windows/setup/Build-Installer.ps1 -Compiler '<path to ISCC.exe>' -Version 0.1.12
 ```
 
 The build downloads and verifies a pinned Node.js x64 runtime and writes the EXE and SHA-256 checksum to `.local/windows-package`. Save your work and quit Codex, then choose **Exit tray** from the UsageBar notification-area icon. Run the generated `CodexUsageBar-Windows-x64-Setup.exe`, then reopen **Codex UsageBar** from the desktop or Start menu.

@@ -18,7 +18,7 @@
 
 从 v0.1.2 起，安装和快捷方式由项目自有的 Windows 启动器处理。安装向导会说明生成副本对原厂签名的影响。[代码签名与安全软件复核说明](setup/Security.md)
 
-从 v0.1.1 起，桌面和开始菜单快捷方式会在打开客户端后后台检查 GitHub 上的 Windows 版本。发现新版时会询问是否下载，校验 SHA-256 后打开安装向导。安装前请保存工作并退出当前 Codex UsageBar。v0.1.0 用户需先手动运行一次新版 EXE。
+从 v0.1.1 起，桌面和开始菜单快捷方式会在打开客户端后后台检查 GitHub 上的 Windows 版本。发现新版时会询问是否下载，校验 SHA-256 后打开安装向导。安装前请保存工作并退出当前 Codex UsageBar。v0.1.11 及更早版本需手动安装一次 v0.1.12，以切换到本仓库的更新渠道。
 
 官方 Codex 更新后，重新运行安装包即可尝试生成对应版本的副本。卸载入口在 **Windows 设置 → 应用 → 已安装的应用 → Codex UsageBar (Windows)**。若安装失败，可在 `%LOCALAPPDATA%\CodexUsageBar-setup.log` 查看原因。
 
@@ -30,11 +30,11 @@
 
 如果图钉没有显示，请在偏好设置里确认至少开启了一项额度显示，并在「Codex 兼容性」中确认置顶窗口受支持。重置卡明细可在普通弹框中查看。
 
-[普通弹框截图](../docs/images/windows/sidebar-quota.png) · [置顶小窗截图](../docs/images/windows/pinned-quota.png)
+[设置页与普通弹框预览](../docs/images/windows/settings.png) · [置顶小窗预览](../docs/images/windows/pinned-preview.png)
 
 ## 设置窗口
 
-启动 Codex UsageBar 后，点击任务栏右下角的托盘图标即可打开设置。若图标被收起，可在「^」里找到，也可从开始菜单打开 **Codex UsageBar Settings**。关闭设置窗口后图标继续驻留，右键可打开或重启 Codex、退出托盘。本机测试版 v0.1.10 在窗口首次打开时按鼠标所在屏幕居中，高度超过屏幕可用区域时可纵向滚动。
+启动 Codex UsageBar 后，点击任务栏右下角的托盘图标即可打开设置。若图标被收起，可在「^」里找到，也可从开始菜单打开 **Codex UsageBar Settings**。关闭设置窗口后图标继续驻留，右键可打开或重启 Codex、退出托盘。窗口首次打开时按鼠标所在屏幕居中，高度超过屏幕可用区域时可纵向滚动。
 
 窗口可以查看本机版本、手动检查并下载 Windows 更新，以及开关启动时检查。侧栏显示选项包括短周期额度、周额度、额度重置时间与倒计时、重置卡，以及是否默认展开卡片明细。
 
@@ -93,13 +93,13 @@ node windows/server.mjs --demo
 
 ## 构建与安装本机测试版
 
-公开预发布版可从 GitHub 下载，本机测试版 v0.1.10 使用包含近期改动的工作区构建。 [Windows v0.1.12 发布页](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
+下载预发布版或使用下面的命令从本地源码构建。 [Windows v0.1.12 发布页](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
 
 安装 Inno Setup 6.7.4 后，从仓库根目录运行以下命令。
 
 ```powershell
 pnpm --dir windows install --frozen-lockfile
-./windows/setup/Build-Installer.ps1 -Compiler '<ISCC.exe 路径>' -Version 0.1.10
+./windows/setup/Build-Installer.ps1 -Compiler '<ISCC.exe 路径>' -Version 0.1.12
 ```
 
 构建脚本会下载并校验固定版本的 Node.js x64 运行时，生成的 EXE 和 SHA-256 校验文件位于 `.local/windows-package`。保存工作并完全退出 Codex，再从任务栏右下角的 UsageBar 图标菜单选择「退出托盘」。运行生成的 `CodexUsageBar-Windows-x64-Setup.exe`，完成安装后从桌面或开始菜单重新打开 **Codex UsageBar**。

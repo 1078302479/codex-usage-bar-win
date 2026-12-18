@@ -1,45 +1,39 @@
 # Codex UsageBar for Windows
 
-[简体中文](README.md) · [Windows release](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12) · [macOS edition](https://github.com/1078302479/codex-usage-bar/tree/main)
+[简体中文](README.md) · [All releases](https://github.com/1078302479/codex-usage-bar-win/releases) · [macOS edition](https://github.com/1078302479/codex-usage-bar/tree/main)
 
-This standalone repository contains the Windows source, tests, installer, and documentation from the original project's Windows branch. Starting with v0.1.12, automatic checks, manual checks and downloads use this Windows repository. Users of v0.1.11 or earlier must install this build manually once.
+See your **remaining 5-hour and weekly quotas** in the Codex sidebar. Hover for reset countdowns and expiring credits, or pin a compact window above other apps.
 
-See remaining short-window and weekly quota in the Codex sidebar. Hover for reset times in Beijing time, countdowns, and reset-credit details. Card details open expanded. **Use** takes you to the **Usage limit resets** section of Codex settings.
+**[Download for Windows 11 x64 · v0.1.12](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)** · [Prerelease notes and SHA-256](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
 
-Hover over the sidebar quota, then click the pin in the upper-right corner of the flyout. The compact window opens in the same position and stays above other apps. Drag its header to move it or click its pin again to unpin and close it. [Pin button guide](windows/README.en.md#pin-the-quota-panel)
+> **Upgrading from v0.1.11 or earlier?** Install v0.1.12 manually once. Older versions still check the original repository. Starting with this release, automatic checks, manual checks and downloads all use this repository.
 
-## Download and install
+![Settings preview with sidebar options, quota bars and reset credits](docs/images/windows/settings.png)
 
-1. Install the official Codex app from the Microsoft Store on **Windows 11 x64**.
-2. Download and run **CodexUsageBar-Windows-x64-Setup.exe**, then follow the wizard. The installer includes the runtime. [Download the EXE](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)
-3. Save your work and exit Codex, then open **Codex UsageBar** from the desktop or Start menu.
+The settings preview uses sample data. The sidebar reads your quotas and actual short-window duration from Codex.
 
-This community preview generates a separate client copy from the installed Store app. The installer is unsigned, so Windows may display an unknown-publisher prompt. [Compatibility, upgrade and uninstall instructions](windows/README.en.md)
+## Install and launch
 
-Starting with v0.1.1, each launch from a **Codex UsageBar** shortcut checks for Windows updates in the background. When an update is available, confirm to download it and open the setup wizard. Run the new installer once to upgrade from v0.1.0.
+1. Install the official Codex app from Microsoft Store on Windows 11 x64.
+2. Save your work and exit Codex. If upgrading, also right-click the UsageBar tray icon and choose **Exit tray**.
+3. Run `CodexUsageBar-Windows-x64-Setup.exe`, then open **Codex UsageBar** from the desktop or Start menu.
 
-Open preferences from the notification-area icon or **Codex UsageBar Settings** in Start. You can check for updates, choose which sidebar details to display, and check the installed Store version of Codex for compatibility offline. After saving a display change, confirm the restart to apply it.
+This community preview creates a separate copy of the Store app and leaves the original installation intact. Modifying the copy invalidates its original signature. The installer is unsigned, so Windows may show an unknown publisher warning. [Signing notes in Chinese](windows/setup/Security.md)
 
-## Local build v0.1.10
+## Quotas and reset credits
 
-- Preferences open centered on the screen containing the pointer and scroll vertically on shorter displays.
-- After unpinning, hover or click the sidebar quota to reopen the flyout. Pin errors identify which stage failed.
-- Reset-credit details refresh when needed. Retry failed queries directly from the flyout.
+- **Hover** over the sidebar percentages to see reset times in Beijing time and countdowns. An asterisk marks data that has not changed for over five minutes.
+- **Pin** the flyout to keep quotas visible across apps. Drag the title bar to move it and click the pin again to close it. [Dark mode preview](docs/images/windows/pinned-preview.png)
+- **Expand reset credits** in the regular flyout to see individual expirations and how many expire within 72 hours. Clicking **Use** opens the usage limit reset section in Codex, where you decide whether to redeem a credit.
 
-The GitHub download links point to the public **v0.1.12** prerelease. The Windows guide covers building and installing the local test version. [Build and install the local test version](windows/README.en.md#build-and-install-the-local-test-version)
+## Preferences
 
-## Windows screenshots
+Click the notification-area icon or open **Codex UsageBar Settings** from Start.
 
-The regular quota flyout shows the outline pin in the upper-right corner and reset-credit details below the quotas.
+| Tab | What you can do |
+| --- | --- |
+| Sidebar | Preview quota windows, countdowns and credit details. Save and confirm a Codex restart to apply changes. |
+| Updates | Check manually or toggle startup checks. After you confirm the download, UsageBar verifies SHA-256 before opening the installer. |
+| Compatibility | Check the installed Store app offline for sidebar, reset credit and pinned window support. |
 
-<img src="docs/images/windows/sidebar-quota.png" width="380" alt="Regular quota flyout with an outline pin and reset-credit details">
-
-The pinned window shows quota and reset times. Click the filled pin in the upper-right corner to unpin and close it.
-
-<img src="docs/images/windows/pinned-quota.png" width="340" alt="Pinned quota window with a filled pin in the upper-right corner">
-
-Both screenshots use sample data.
-
-## Development
-
-[Install from source and build the EXE](windows/README.en.md#install-from-source) · [Sidebar patch notes](windows/patch/README.md) · [Apache 2.0 license](LICENSE)
+[Installation, upgrades and removal](windows/README.en.md) · [Build from source](windows/README.en.md#build-and-install-the-local-test-version) · [Sidebar patch notes](windows/patch/README.md) · [Apache 2.0 license](LICENSE)
