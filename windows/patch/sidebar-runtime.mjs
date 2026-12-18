@@ -100,7 +100,7 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
     }
   }) : null;
   const initialCreditsQuery = makeCreditsQuery();
-  return function UsageBarSidebar({ usage, onManageUsage, resetHeading }) {
+  return function UsageBarSidebar({ usage, footer = false, onManageUsage, resetHeading }) {
     const [now, setNow] = React.useState(() => Date.now());
     const [open, setOpen] = React.useState(false);
     const [pinned, setPinned] = React.useState(null);
@@ -279,10 +279,12 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
       ] });
     const trigger = h('button', { type: 'button', 'data-usagebar-sidebar': '1',
       'aria-label': hasQuota ? `Codex 剩余额度：${windows.map(w => `${w.label} ${text(w)}`).join('，')}。悬停查看详情` : 'Codex 重置卡，悬停查看详情',
-        style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, width: 44,
-          padding: '7px 2px', border: 0, borderRadius: 10, background: 'var(--color-surface-hover, #9099a310)',
+        style: { display: 'flex', flexDirection: 'column', alignItems: footer ? 'stretch' : 'center', gap: footer ? 1 : 7,
+          width: footer ? 'max-content' : 44, whiteSpace: 'nowrap',
+          padding: footer ? '2px 5px' : '7px 2px', border: 0, borderRadius: 10, background: 'var(--color-surface-hover, #9099a310)',
           cursor: 'default', lineHeight: 1.2, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
-        children: hasQuota ? windows.map(window => h('span', { key: window.index, style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }, children: [
+        children: hasQuota ? windows.map(window => h('span', { key: window.index, style: { display: 'flex', flexDirection: footer ? 'row' : 'column',
+            justifyContent: 'space-between', alignItems: 'center', gap: footer ? 5 : 2 }, children: [
           h('span', { key: 'label', style: { fontSize: 9, color: 'var(--color-text-secondary, #888)' }, children: window.label }),
           h('span', { key: 'value', style: { fontSize: 12, fontWeight: 600, color: tone(window, window.index) }, children: text(window) }),
         ] })) : h('span', { style: { fontSize: 9, color: 'var(--color-text-secondary, #888)' }, children: '重置卡' }),
@@ -291,7 +293,7 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
     // native hover implementation handles pointer travel and keyboard dismissal.
     const menu = h(Popover, { triggerButton: trigger, open: !pinned && open, disabled: Boolean(pinned),
       onOpenChange: value => { if (!pinWindow.current) setOpen(value); }, openOnHover: true, modal: false,
-      align: 'end', side: 'right', contentWidth: 'menuReadout', size: 'compact', surface: 'menu',
+      align: footer ? 'start' : 'end', side: footer ? 'top' : 'right', contentWidth: 'menuReadout', size: 'compact', surface: 'menu',
       contentStyle: { width: 350, padding: 0, borderRadius: 19, overflowY: 'auto', maxHeight: 'calc(100vh - 24px)', maxWidth: 'min(400px, calc(100vw - 88px), var(--radix-dropdown-menu-content-available-width, 400px))' },
       contentRole: 'dialog', contentAriaLabelledBy: 'usagebar-quota-heading',
       onOpenAutoFocus: event => event.preventDefault(),

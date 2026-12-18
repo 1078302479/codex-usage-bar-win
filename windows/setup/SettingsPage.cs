@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 internal sealed partial class UsageBarSettings
@@ -74,16 +75,43 @@ internal sealed partial class UsageBarSettings
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.NewWindowRequested += (s, e) => e.Handled = true;
-            core.NavigationStarting += (s, e) =>
+            // NavigateToString starts a data: navigation but reports about:blank to the bridge.
+            const string page = "https://settings.usagebar.invalid/";
+            stage = "加载内嵌页面";
+            byte[] html;
+            using (var stream = typeof(UsageBarSettings).Assembly.GetManifestResourceStream("Settings.html"))
+            using (var buffer = new MemoryStream())
             {
-                e.Cancel = ready || e.Uri != "about:blank";
-                if (e.Cancel) stage = "页面导航受阻 " + new Uri(e.Uri).Scheme;
+                stream.CopyTo(buffer);
+                html = buffer.ToArray();
+            }
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += (s, e) =>
+            {
+                bool local = e.Request.Uri == page && e.ResourceContext == CoreWebView2WebResourceContext.Document;
+                e.Response = local
+                    ? core.Environment.CreateWebResourceResponse(new MemoryStream(html, false), 200, "OK",
+                        "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store")
+                    : core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
             };
-            core.ProcessFailed += (s, e) => BeginInvoke(fallback);
-            core.NavigationCompleted += (s, e) => { if (!ready && !e.IsSuccess) BeginInvoke(fallback); };
+            core.NavigationStarting += (s, e) => e.Cancel = ready || e.Uri != page;
+            core.ProcessFailed += (s, e) =>
+            {
+                if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.BrowserProcessExited &&
+                    e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
+                stage = "WebView2 " + e.ProcessFailedKind;
+                BeginInvoke(fallback);
+            };
+            core.NavigationCompleted += (s, e) =>
+            {
+                if (ready) return;
+                if (e.IsSuccess) { stage = "等待设置页响应"; return; }
+                stage = "加载页面 " + e.WebErrorStatus;
+                BeginInvoke(fallback);
+            };
             core.WebMessageReceived += (s, e) =>
             {
-                if (e.Source != "about:blank") { stage = "消息来源不匹配"; return; }
+                if (e.Source != page) return;
                 string command;
                 try { command = e.TryGetWebMessageAsString(); }
                 catch (ArgumentException) { return; }
@@ -128,9 +156,7 @@ internal sealed partial class UsageBarSettings
                 label.TextChanged += (s, e) => sync(false);
             foreach (var button in new[] { save, download, check, recheckCompatibility })
                 button.EnabledChanged += (s, e) => sync(false);
-            stage = "加载内嵌页面";
-            using (var stream = typeof(UsageBarSettings).Assembly.GetManifestResourceStream("Settings.html"))
-            using (var reader = new StreamReader(stream)) core.NavigateToString(reader.ReadToEnd());
+            core.Navigate(page);
             await Task.WhenAny(loaded.Task, Task.Delay(5000));
             if (!ready) fallback();
         }

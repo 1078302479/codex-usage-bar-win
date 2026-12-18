@@ -178,8 +178,8 @@ export function transformAuto(source, analysis = analyzeRenderer(source), resetC
   const title = analysis.intl ? `${analysis.intl}.formatMessage({id:"settings.usage.resets.title",defaultMessage:"Usage limit resets"})` : 'null';
   const navigation = analysis.manageUsage ? `,onManageUsage:${analysis.manageUsage},resetHeading:${title}` : '';
   // Evaluate the original return first. It initializes the memoized settings callback.
-  const nativeFooter = analysis.footer ? `${analysis.footer}?__usagebarOriginal:` : '';
-  const replacement = `(__usagebarOriginal=>${nativeFooter}${analysis.jsx}.jsxs("div",{"data-usagebar-wrapper":"1",style:{display:"flex",flexDirection:"column",alignItems:"center",gap:6,flexShrink:0},children:[${analysis.jsx}.jsx((${binding}??=${createBinding}()),{usage:${analysis.usage}${navigation}}),__usagebarOriginal]}))((${originalReturn}))`;
+  const footer = analysis.footer ?? 'false';
+  const replacement = `(__usagebarOriginal=>${analysis.jsx}.jsxs("div",{"data-usagebar-wrapper":"1",style:{display:"flex",flexDirection:${footer}?"row":"column",alignItems:"center",gap:${footer}?3:6,flexShrink:0},children:[${analysis.jsx}.jsx((${binding}??=${createBinding}()),{usage:${analysis.usage},footer:${footer}${navigation}}),__usagebarOriginal]}))((${originalReturn}))`;
   const modified = source.slice(0, analysis.returnStart) + replacement + source.slice(analysis.returnEnd);
   // Resolve native imports at module scope, where a minified component's local
   // variables cannot shadow the Rspack require function or its dependencies.

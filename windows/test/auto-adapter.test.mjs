@@ -50,12 +50,12 @@ test('structural changes fail closed instead of guessing', () => {
 });
 
 test('transformed component preserves original rendering and reuses the injected component identity', async () => {
-  const source = transformAuto(renderer());
+  const source = transformAuto(renderer().replace('let {usage:snapshot}', 'let {usage:snapshot,footer}'));
   const loaded = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
   const exports = {};
   const jsx = (type, props) => ({ type, props });
   function load(name) {
-    if (name === 'react') return { useState: () => [false] };
+    if (name === 'react') return { useState: init => [typeof init === 'function' ? init() : init], useRef: current => ({ current }), useEffect() {} };
     if (name === 'jsx') return { jsx, jsxs: jsx };
     return { tip: 'native-tooltip' };
   }
@@ -70,6 +70,19 @@ test('transformed component preserves original rendering and reuses the injected
   assert.equal(first.props.children[1].props.children, 'original icon');
   assert.equal(first.props.children[0].props.usage, usage);
   assert.equal(first.props.children[0].type, second.props.children[0].type);
+  const usageData = { rate_limit: { primary_window: { used_percent: 23, limit_window_seconds: 18000 },
+    secondary_window: { used_percent: 52, limit_window_seconds: 604800 } } };
+  for (const footer of [true, false]) {
+    const wrapper = exports.AmbientUsageRailMenu({ usage: usageData, footer });
+    assert.equal(wrapper.props.style.flexDirection, footer ? 'row' : 'column');
+    const [widget, native] = wrapper.props.children;
+    assert.equal(native.props.children, 'original icon');
+    const menu = widget.type(widget.props).props;
+    assert.equal(menu.side, footer ? 'top' : 'right');
+    const rows = menu.triggerButton.props.children;
+    assert.deepEqual(rows.map(row => row.props.children[1].props.children), ['77%', '48%']);
+    assert.equal(rows[0].props.style.flexDirection, footer ? 'row' : 'column');
+  }
 });
 
 test('duplicate component definitions and patched source are rejected', () => {
@@ -117,7 +130,7 @@ test('split renderer stages, activates and restores both archive integrity recor
   const patched = await openAsar(join(app, 'resources', 'webview.asar'));
   try {
     const patchedSource = (await patched.read('webview/rail.js')).toString();
-    assert.match(patchedSource, /footer\?__usagebarOriginal:/);
+    assert.match(patchedSource, /usage:snapshot,footer:footer/);
     assert.match(patchedSource, /data-usagebar-wrapper/);
     assert.deepEqual(JSON.parse(await readFile(exe, 'utf8')), [
       records[0], { ...records[1], value: sha256(patched.headerBytes) },
@@ -221,7 +234,7 @@ test('sidebar receives the native settings callback after the original menu init
   const exports = {};
   const jsx = (type, props) => ({ type, props });
   function load(name) {
-    if (name === 'react') return { useState: () => [false] };
+    if (name === 'react') return { useState: init => [typeof init === 'function' ? init() : init], useRef: current => ({ current }), useEffect() {} };
     if (name === 'jsx') return { jsx, jsxs: jsx };
     return { tip: 'tooltip', menu: 'menu' };
   }
