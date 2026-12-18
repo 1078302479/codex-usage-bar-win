@@ -1,5 +1,6 @@
 param(
-    [Parameter(Mandatory)][string]$Compiler,
+    [Parameter(Mandatory, ParameterSetName='Build')][string]$Compiler,
+    [Parameter(Mandatory, ParameterSetName='Check')][switch]$CheckSettings,
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.7',
     [string]$SignTool,
     [ValidatePattern('^[a-fA-F0-9]{40}$')][string]$SigningThumbprint,
@@ -8,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $windowsDirectory = (Resolve-Path (Join-Path $PSScriptRoot '..')).ProviderPath
 $repoDirectory = Split-Path -Parent $windowsDirectory
-$compilerPath = (Resolve-Path -LiteralPath $Compiler).ProviderPath
+if (-not $CheckSettings) { $compilerPath = (Resolve-Path -LiteralPath $Compiler).ProviderPath }
 $packageDir = (New-Item -ItemType Directory -Path (Join-Path $repoDirectory '.local/windows-package') -Force).FullName
 if ([bool]$SignTool -ne [bool]$SigningThumbprint) { throw 'Provide both SignTool and SigningThumbprint to sign the installer.' }
 $outputDir = $packageDir
@@ -78,8 +79,19 @@ try {
         "/win32icon:$(Join-Path $PSScriptRoot 'UsageBar.ico')", "/out:$launcher")
     if ($SmokeTest) { $cscArgs += '/define:USAGEBAR_SMOKE' }
     $sources = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | Select-Object -ExpandProperty FullName
+    if ($CheckSettings) {
+        $cscArgs += @('/target:exe', '/main:SettingsCheck')
+        $sources += (Join-Path $windowsDirectory 'test/SettingsCheck.cs')
+    }
     & $csc @cscArgs @sources
     if ($LASTEXITCODE -ne 0) { throw 'Windows launcher compilation failed.' }
+    if ($CheckSettings) {
+        $state = New-Item -ItemType Directory -Path (Join-Path $payload '.local')
+        Set-Content -Path (Join-Path $state.FullName 'windows-sidebar-version.txt') -Value '9.8.7' -Encoding Ascii
+        & $launcher
+        if ($LASTEXITCODE -ne 0) { throw 'Windows settings check failed.' }
+        return
+    }
     $options = @("/DAppVersion=$Version", "/DPayloadDir=$payload", "/O$outputDir")
     if ($SmokeTest) { $options += '/DSmokeTest' }
     if ($SignTool) {

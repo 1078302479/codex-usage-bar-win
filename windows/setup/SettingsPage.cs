@@ -8,6 +8,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 internal sealed partial class UsageBarSettings
 {
+    internal string PageFailure { get; private set; }
+
     private async Task OpenSettingsPage(Control body)
     {
         var view = new WebView2 { Dock = DockStyle.Fill, Visible = false };
@@ -15,6 +17,7 @@ internal sealed partial class UsageBarSettings
         var originalSize = Size;
         var originalScroll = AutoScrollMinSize;
         var switches = new[] { shortQuota, weeklyQuota, resetTimes, resetCards, expandCards, autoCheck, previews };
+        string stage = "初始化 WebView2";
         bool ready = false;
         var loaded = new TaskCompletionSource<bool>();
         Action fallback = () =>
@@ -29,7 +32,8 @@ internal sealed partial class UsageBarSettings
             body.Visible = true;
             body.Enabled = true;
             loaded.TrySetResult(false);
-            saveStatus.Text = "新版设置页不可用，已切换到系统界面。";
+            PageFailure = stage;
+            saveStatus.Text = "已切换到系统界面。失败环节：" + stage;
         };
         Action<bool> sync = initial =>
         {
@@ -63,18 +67,23 @@ internal sealed partial class UsageBarSettings
             }
             await initialization;
             if (IsDisposed) return;
+            stage = "配置 WebView2";
             var core = view.CoreWebView2;
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.NewWindowRequested += (s, e) => e.Handled = true;
-            core.NavigationStarting += (s, e) => e.Cancel = ready || e.Uri != "about:blank";
+            core.NavigationStarting += (s, e) =>
+            {
+                e.Cancel = ready || e.Uri != "about:blank";
+                if (e.Cancel) stage = "页面导航受阻 " + new Uri(e.Uri).Scheme;
+            };
             core.ProcessFailed += (s, e) => BeginInvoke(fallback);
             core.NavigationCompleted += (s, e) => { if (!ready && !e.IsSuccess) BeginInvoke(fallback); };
             core.WebMessageReceived += (s, e) =>
             {
-                if (e.Source != "about:blank") return;
+                if (e.Source != "about:blank") { stage = "消息来源不匹配"; return; }
                 string command;
                 try { command = e.TryGetWebMessageAsString(); }
                 catch (ArgumentException) { return; }
@@ -119,12 +128,13 @@ internal sealed partial class UsageBarSettings
                 label.TextChanged += (s, e) => sync(false);
             foreach (var button in new[] { save, download, check, recheckCompatibility })
                 button.EnabledChanged += (s, e) => sync(false);
+            stage = "加载内嵌页面";
             using (var stream = typeof(UsageBarSettings).Assembly.GetManifestResourceStream("Settings.html"))
             using (var reader = new StreamReader(stream)) core.NavigateToString(reader.ReadToEnd());
             await Task.WhenAny(loaded.Task, Task.Delay(5000));
             if (!ready) fallback();
         }
-        catch (Exception) { fallback(); }
+        catch (Exception error) { stage += " " + error.GetType().Name + " 0x" + error.HResult.ToString("X8"); fallback(); }
         finally { if (!IsDisposed) body.Enabled = true; }
     }
 }

@@ -21,6 +21,10 @@ jobs:
           node-version: 22
       - run: pnpm --dir windows install --frozen-lockfile
       - run: pnpm --dir windows test
+      - name: Open embedded Windows settings
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./windows/setup/Build-Installer.ps1 -CheckSettings
       - name: PowerShell syntax
         shell: pwsh
         run: |
