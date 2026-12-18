@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -11,14 +12,31 @@ internal sealed partial class UsageBarSettings : Form
     private static readonly Color Muted = SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(75, 94, 122);
     private static readonly Color Accent = SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(31, 81, 183);
     private readonly string installed = CodexUsageBar.InstalledVersion();
-    private readonly CheckBox autoCheck = new CheckBox { Text = "启动时自动检查 Windows 版更新", AutoSize = true };
+    private readonly CheckBox autoCheck = new CheckBox { Text = "自动检查更新（每 24 小时）", AutoSize = true };
+    private readonly CheckBox previews = new CheckBox { Text = "接收预发布版更新", AutoSize = true };
+    private readonly Label lastCheck = TextLabel("");
+    private readonly TextBox notes = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Size = new Size(420, 100) };
+    private CancellationTokenSource cancellation;
+    private int percent;
+    private string prepared;
+    private Action openUpdateTab;
+    private bool showUpdates;
+    internal bool Updating { get { return downloading || saving; } }
+
+    internal void ShowUpdates()
+    {
+        showUpdates = true;
+        if (openUpdateTab != null) openUpdateTab();
+        else check.Focus();
+    }
+
     private readonly CheckBox shortQuota = new CheckBox { Text = "短周期剩余额度（通常为 5 小时）", AutoSize = true };
     private readonly CheckBox weeklyQuota = new CheckBox { Text = "每周剩余额度", AutoSize = true };
     private readonly CheckBox resetTimes = new CheckBox { Text = "额度重置时间与倒计时", AutoSize = true };
     private readonly CheckBox resetCards = new CheckBox { Text = "重置卡数量和到期明细", AutoSize = true };
     private readonly CheckBox expandCards = new CheckBox { Text = "默认展开卡片明细", AutoSize = true, Margin = new Padding(22, 3, 3, 3) };
     private readonly Button check = ActionButton("检查更新");
-    private readonly Button download = ActionButton("下载安装");
+    private readonly Button download = ActionButton("下载并校验");
     private readonly Label updateStatus = TextLabel("可以手动检查 GitHub 上的 Windows 版本。");
     private readonly Button recheckCompatibility = ActionButton("重新检测");
     private readonly Label compatibilityStatus = TextLabel("正在检测本机 Codex…");
@@ -59,8 +77,10 @@ internal sealed partial class UsageBarSettings : Form
         version.Margin = new Padding(12, 12, 0, 0);
         var description = TextLabel("自定义 Codex 侧栏，或检查 Windows 版更新。");
         description.Margin = new Padding(3, 1, 3, 12);
+        var releases = ActionButton("发布页");
+        releases.Click += (sender, args) => OpenReleases();
         var updates = Section("软件更新", "管理 Windows 版更新提醒。",
-            autoCheck, Row(check, download), updateStatus);
+            autoCheck, previews, lastCheck, Row(check, download, releases), updateStatus, notes);
         var display = Section("侧栏显示", "选择侧栏和悬停弹框中显示的内容。",
             shortQuota, weeklyQuota, resetTimes, resetCards, expandCards);
         var compatibility = Section("Codex 兼容性", "离线检查本机 Microsoft Store 版 Codex。",
@@ -101,7 +121,9 @@ internal sealed partial class UsageBarSettings : Form
             };
         };
 
-        download.Enabled = false;
+        UpdateState.Changed += RefreshUpdate;
+        Disposed += (sender, args) => UpdateState.Changed -= RefreshUpdate;
+        RefreshUpdate();
         Shown += async (sender, args) =>
         {
             if (!SystemInformation.HighContrast) await OpenSettingsPage(body);
@@ -178,6 +200,7 @@ internal sealed partial class UsageBarSettings : Form
     private void SetControls(CodexUsageBar.Preferences preferences)
     {
         autoCheck.Checked = preferences.autoCheckUpdates;
+        previews.Checked = preferences.includePreviews;
         shortQuota.Checked = preferences.showShort;
         weeklyQuota.Checked = preferences.showWeekly;
         resetTimes.Checked = preferences.showResetTimes;
@@ -199,12 +222,16 @@ internal sealed partial class UsageBarSettings : Form
         SetSaving(true);
         try
         {
+            var previous = CodexUsageBar.ReadPreferences();
+            bool channelChanged = previous.includePreviews != previews.Checked;
             CodexUsageBar.SavePreferences(new CodexUsageBar.Preferences
             {
-                autoCheckUpdates = autoCheck.Checked, showShort = shortQuota.Checked, showWeekly = weeklyQuota.Checked,
+                includePreviews = previews.Checked, autoCheckUpdates = autoCheck.Checked, showShort = shortQuota.Checked, showWeekly = weeklyQuota.Checked,
                 showResetTimes = resetTimes.Checked, showResetCredits = resetCards.Checked, expandCards = expandCards.Checked
             });
             saved = true;
+            if (channelChanged) await UpdateState.ChangeChannel();
+            else if (!previous.autoCheckUpdates && autoCheck.Checked) await UpdateState.Check(false);
             saveStatus.Text = "设置已保存。";
             if (await Task.Run(() => CodexUsageBar.DisplayChangesPending()))
             {
@@ -243,29 +270,32 @@ internal sealed partial class UsageBarSettings : Form
         }
     }
 
+    private void OpenReleases()
+    {
+        try { System.Diagnostics.Process.Start("https://github.com/1078302479/codex-usage-bar-win/releases"); }
+        catch (Exception error) { updateStatus.Text = error.Message; }
+    }
+
+    private void RefreshUpdate()
+    {
+        if (IsDisposed || downloading) return;
+        var state = UpdateState.Current;
+        if (available != state.update) prepared = null;
+        available = state.update;
+        lastCheck.Text = state.LastCheck;
+        notes.Visible = available != null;
+        notes.Text = available == null ? "" : available.notes;
+        check.Enabled = !UpdateState.Checking;
+        download.Enabled = check.Enabled && available != null;
+        download.Text = prepared == null ? "下载并校验" : "安装并重启";
+        updateStatus.Text = UpdateState.Status ?? (available != null
+            ? "发现新版 v" + available.version + (available.preview ? " · 预发布版" : "")
+            : state.checkedAt == 0 ? "可手动检查更新。" : "当前通道暂无更新。");
+    }
+
     private async Task CheckUpdate()
     {
-        check.Enabled = download.Enabled = false;
-        available = null;
-        updateStatus.Text = "正在检查更新…";
-        try
-        {
-            available = await Task.Run(() => CodexUsageBar.WithUpdateLock(() => CodexUsageBar.FindUpdate(installed)));
-            if (IsDisposed) return;
-            updateStatus.Text = available == null ? "已经是最新版本。" : "发现新版 v" + available.version + "。";
-        }
-        catch (Exception error)
-        {
-            if (!IsDisposed) updateStatus.Text = "暂时无法检查更新。 " + error.Message;
-        }
-        finally
-        {
-            if (!IsDisposed)
-            {
-                check.Enabled = true;
-                download.Enabled = available != null;
-            }
-        }
+        if (!Updating) await UpdateState.Check(true);
     }
 
     private async Task RefreshCompatibility()
@@ -303,31 +333,63 @@ internal sealed partial class UsageBarSettings : Form
 
     private async Task DownloadUpdate()
     {
-        if (available == null || saving || downloading) return;
-        var choice = MessageBox.Show(this, "下载 v" + available.version +
-            " 并打开安装向导？安装前请保存工作并退出 Codex UsageBar。",
-            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2);
-        if (choice != DialogResult.Yes) return;
+        if (cancellation != null) { cancellation.Cancel(); return; }
+        if (available == null || Updating || UpdateState.Checking) return;
         var update = available;
-        check.Enabled = download.Enabled = false;
+        if (!UpdateState.Fresh)
+        {
+            await CheckUpdate();
+            if (IsDisposed || !UpdateState.Fresh || available == null || available.sha256 != update.sha256) return;
+            update = available;
+        }
+        bool install = prepared != null;
+        if (install && MessageBox.Show(this, "请先保存工作。将关闭 Codex UsageBar，安装 v" + update.version +
+            " 并重新打开。", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         downloading = true;
-        updateStatus.Text = "正在下载并校验安装包…";
+        check.Enabled = save.Enabled = restart.Enabled = false;
+        string result;
         try
         {
-            await Task.Run(() => CodexUsageBar.WithUpdateLock(() =>
+            if (install)
             {
-                CodexUsageBar.StartUpdate(update, installed);
-                return true;
-            }));
-            downloading = false;
-            Close();
+                download.Enabled = false;
+                updateStatus.Text = "正在退出客户端并启动安装…";
+                await Task.Run(() => CodexUsageBar.InstallUpdate(prepared, update, installed));
+                downloading = false;
+                Close();
+                return;
+            }
+            percent = 0;
+            cancellation = new CancellationTokenSource();
+            var token = cancellation.Token;
+            download.Text = "取消下载";
+            updateStatus.Text = "正在下载 0%";
+            var progress = new Progress<int>(value => {
+                if (cancellation == null || IsDisposed) return;
+                percent = value;
+                updateStatus.Text = value == 100 ? "正在校验 SHA-256…" : "正在下载 " + value + "%";
+            });
+            prepared = await Task.Run(() => CodexUsageBar.WithUpdateLock(() =>
+                CodexUsageBar.DownloadUpdate(update, installed, progress, token)));
+            result = "校验通过，保存工作后可安装并重启。";
         }
+        catch (OperationCanceledException) { result = "已取消下载。"; }
         catch (Exception error)
         {
-            downloading = false;
-            updateStatus.Text = "下载安装包失败。 " + error.Message;
-            check.Enabled = download.Enabled = true;
+            prepared = null;
+            result = (install ? "安装未完成。 " : "下载失败，可重试。 ") + error.Message;
         }
+        finally
+        {
+            if (cancellation != null) cancellation.Dispose();
+            cancellation = null;
+            downloading = false;
+        }
+        if (IsDisposed) return;
+        save.Enabled = restart.Enabled = true;
+        RefreshUpdate();
+        updateStatus.Text = result;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

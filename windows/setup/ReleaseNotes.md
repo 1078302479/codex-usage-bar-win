@@ -1,19 +1,16 @@
-## Windows 11 x64 测试版
+## Windows 11 x64 · 软件更新体验改进
 
-从 v0.1.12 起，自动检查、手动检查和安装包下载均使用 Windows 独立仓库。v0.1.11 及更早版本需手动安装本版一次。
+- 托盘常驻期间每 24 小时自动检查一次。发现新版后在托盘菜单和支持置顶的额度弹框中提示，启动时不再弹窗打断工作。
+- 在「软件更新」查看上次成功检查时间和版本说明。默认接收预发布版，也可关闭。
+- 下载时显示进度，可取消或重试。校验通过后，保存工作并确认「安装并重启」。
+- GitHub API 限流时尝试从发布页获取更新，慢速下载不再受原来的 3 分钟总时限影响。
 
-本版包含侧栏额度弹框、置顶小窗和偏好设置，增加设置实时预览，并适配将渲染资源拆分至 webview.asar 的 Codex 客户端。设置页预览使用示例数据，实际额度请查看 Codex 侧栏。
+**升级提示**　v0.1.12 可在「软件更新」中检查本版，升级时仍使用旧版安装向导。新版流程从安装本版后生效。若检查失败或使用 v0.1.11 及更早版本，请手动安装。
 
-1. 先从 Microsoft Store 安装官方 Codex。保存工作，退出 Codex 和旧版 UsageBar 托盘。
-2. 从 Assets 下载 **CodexUsageBar-Windows-x64-Setup.exe**，按向导安装，再从开始菜单打开 **Codex UsageBar**。
-3. 请测试侧栏悬停、重置卡明细、置顶拖动和取消置顶，以及修改显示设置后保存并重启。反馈问题时请附上「兼容性」页中的版本和检测结果。
-
-安装包未签名，Windows 可能提示发布者未知。安装程序会创建独立客户端副本，修改后的副本原签名失效。请核对随附的 SHA-256 文件。
+首次安装需要 Microsoft Store 版 Codex。手动安装前请保存工作，退出 Codex 和 UsageBar 托盘，核对 Assets 中的 SHA-256 后运行 **CodexUsageBar-Windows-x64-Setup.exe**。安装包未签名，安装程序生成的独立客户端副本原签名失效。
 
 ## Windows 11 x64 prerelease
 
-Starting with v0.1.12, automatic checks, manual checks and downloads use this Windows repository. Users of v0.1.11 or earlier must install this build manually once.
+Daily background checks now surface updates in the tray and supported quota flyouts. Review release notes, track or cancel downloads, then confirm installation and restart after verification. Preview releases remain enabled by default. Updates can use the releases page when GitHub rate-limits the API.
 
-Redesigned quota popup, pinned window and settings with a live sample preview. Adds support for split webview.asar resources. Install official Codex from Microsoft Store first. Save your work, exit Codex and the UsageBar tray, then run **CodexUsageBar-Windows-x64-Setup.exe** from Assets. Launch **Codex UsageBar** from Start.
-
-The installer is unsigned. It creates a separate client copy whose original signature becomes invalid. Verify the SHA-256 file before installing.
+Version 0.1.12 still uses the previous wizard for this upgrade. Install manually if checks fail or you use v0.1.11 or earlier. Install Microsoft Store Codex first, save your work, quit Codex and the UsageBar tray, verify the SHA-256 checksum and run the EXE from Assets. The installer is unsigned and the separate client copy loses its original signature.

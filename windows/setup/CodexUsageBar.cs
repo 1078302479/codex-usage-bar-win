@@ -45,7 +45,7 @@ internal static class CodexUsageBar
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 WithLock(Launch);
-                if (!ReadPreferences().autoCheckUpdates || !CheckForUpdate()) UsageBarTray.Run(Root, false);
+                UsageBarTray.Run(Root, false);
             }
             else if (args.Length == 1 && (args[0] == "settings" || args[0] == "tray"))
             {
@@ -234,6 +234,19 @@ internal static class CodexUsageBar
         throw new InvalidOperationException(opening ? "暂时未看到新版窗口，请从托盘重新打开 Codex。" : "Codex 仍在退出，请稍后重试。");
     }
 
+    private static void CloseCopy()
+    {
+        var copy = RunningCopy();
+        try
+        {
+            var main = copy.FirstOrDefault(process => process.MainWindowHandle != IntPtr.Zero)
+                ?? copy.OrderBy(process => process.StartTime).FirstOrDefault();
+            if (main != null) ClientRestart.Request(main);
+        }
+        finally { foreach (var process in copy) process.Dispose(); }
+        WaitForCopy(false);
+    }
+
     internal static async Task<bool> ConfirmRestart(IWin32Window owner)
     {
         try
@@ -245,18 +258,7 @@ internal static class CodexUsageBar
             using (AcquireClientLock())
             {
                 HasRunningClient();
-                await Task.Run(() =>
-                {
-                    var copy = RunningCopy();
-                    try
-                    {
-                        var main = copy.FirstOrDefault(process => process.MainWindowHandle != IntPtr.Zero)
-                            ?? copy.OrderBy(process => process.StartTime).FirstOrDefault();
-                        if (main != null) ClientRestart.Request(main);
-                    }
-                    finally { foreach (var process in copy) process.Dispose(); }
-                    WaitForCopy(false);
-                });
+                await Task.Run(() => CloseCopy());
                 Launch();
                 await Task.Run(() => WaitForCopy(true));
             }
@@ -315,6 +317,12 @@ internal static class CodexUsageBar
 
     private static string RunNode(string script, params string[] args)
     {
+        return RunHelper(script, null, CancellationToken.None, args);
+    }
+
+    private static string RunHelper(string script, IProgress<int> progress, CancellationToken token, params string[] args)
+    {
+        token.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(Path.Combine(Root, "windows", "runtime", "node.exe"))
         {
             Arguments = String.Join(" ", new[] { Path.Combine(Root, "windows", "patch", script) }.Concat(args).Select(Quote)),
@@ -331,20 +339,39 @@ internal static class CodexUsageBar
         start.EnvironmentVariables.Remove("NODE_TLS_REJECT_UNAUTHORIZED");
         using (Process process = Process.Start(start))
         {
-            var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
+            string stdout = "";
+            using (token.Register(() => {
+                try { if (!process.HasExited) process.Kill(); }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
+            }))
+            {
+                if (progress == null) stdout = process.StandardOutput.ReadToEnd();
+                else
+                {
+                    string line;
+                    while ((line = process.StandardOutput.ReadLine()) != null)
+                    {
+                        int percent;
+                        if (Int32.TryParse(line, out percent) && percent >= 0 && percent <= 100) progress.Report(percent);
+                    }
+                }
+            }
             process.WaitForExit();
+            token.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
             {
                 string error = stderr.Result.Trim();
                 throw new InvalidOperationException(error.Length > 0 ? error : "Helper exit code: " + process.ExitCode);
             }
-            return stdout.Result;
+            return stdout;
         }
     }
 
     internal sealed class Preferences
     {
+        public bool includePreviews { get; set; }
         public bool autoCheckUpdates { get; set; }
         public bool showShort { get; set; }
         public bool showWeekly { get; set; }
@@ -354,7 +381,7 @@ internal static class CodexUsageBar
 
         public Preferences()
         {
-            autoCheckUpdates = showShort = showWeekly = showResetTimes = showResetCredits = expandCards = true;
+            includePreviews = autoCheckUpdates = showShort = showWeekly = showResetTimes = showResetCredits = expandCards = true;
         }
     }
 
@@ -381,6 +408,8 @@ internal static class CodexUsageBar
     internal sealed class Update
     {
         public string version { get; set; }
+        public string notes { get; set; }
+        public bool preview { get; set; }
         public string sha256 { get; set; }
         public int size { get; set; }
     }
@@ -418,9 +447,9 @@ internal static class CodexUsageBar
         return File.ReadAllText(VersionFile).Trim();
     }
 
-    internal static Update FindUpdate(string installed)
+    internal static Update FindUpdate(string installed, bool previews)
     {
-        return new JavaScriptSerializer().Deserialize<Update>(RunNode("update-release.mjs", "check", installed));
+        return new JavaScriptSerializer().Deserialize<Update>(RunNode("update-release.mjs", "check", installed, previews ? "all" : "stable"));
     }
 
     internal static T WithUpdateLock<T>(Func<T> action)
@@ -448,7 +477,7 @@ internal static class CodexUsageBar
         catch (UnauthorizedAccessException) { }
     }
 
-    internal static void StartUpdate(Update update, string installed)
+    internal static string DownloadUpdate(Update update, string installed, IProgress<int> progress, CancellationToken token)
     {
         if (InstalledVersion() != installed) throw new InvalidOperationException("本机版本已改变，请重新检查。");
         string download = Path.Combine(Local, "update-download");
@@ -458,10 +487,10 @@ internal static class CodexUsageBar
         string setup = Path.Combine(download, SetupName);
         try
         {
-            RunNode("update-release.mjs", "download", update.version, update.sha256, update.size.ToString(CultureInfo.InvariantCulture), setup);
-            if (InstalledVersion() != installed) throw new InvalidOperationException("本机版本已改变，请重新检查。");
-            using (Process installer = Process.Start(new ProcessStartInfo(setup) { UseShellExecute = true })) { }
-            UsageBarTray.SignalExit(Root);
+            RunHelper("update-release.mjs", progress, token, "download", update.version, update.sha256,
+                update.size.ToString(CultureInfo.InvariantCulture), setup);
+            token.ThrowIfCancellationRequested();
+            return setup;
         }
         catch
         {
@@ -470,30 +499,27 @@ internal static class CodexUsageBar
         }
     }
 
-    private static bool CheckForUpdate()
+    internal static void InstallUpdate(string setup, Update update, string installed)
     {
-        bool accepted = false;
-        try
+#if USAGEBAR_SMOKE
+        throw new InvalidOperationException("隔离测试版不安装正式渠道更新。");
+#else
+        using (AcquireClientLock())
+        using (var file = File.Open(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var hash = System.Security.Cryptography.SHA256.Create())
         {
-            return WithUpdateLock(() =>
+            string digest = BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "");
+            if (file.Length != update.size || !String.Equals(digest, update.sha256, StringComparison.OrdinalIgnoreCase)
+                || InstalledVersion() != installed) throw new InvalidOperationException("版本或安装包已变化，请重新检查。");
+            HasRunningClient();
+            CloseCopy();
+            using (Process installer = Process.Start(new ProcessStartInfo(setup, "/SILENT /NORESTART /USAGEBARUPDATE=1")
+                { UseShellExecute = true }))
             {
-                if (!File.Exists(VersionFile)) return false;
-                string installed = InstalledVersion();
-                var update = FindUpdate(installed);
-                if (update == null) return false;
-                string text = "Windows 版有更新：v" + installed + " → v" + update.version + "。" +
-                    "\n\n是否下载安装包并打开向导？安装前请保存工作并退出当前 Codex UsageBar。";
-                accepted = MessageBox.Show(text, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Information,
-                    MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-                if (accepted) StartUpdate(update, installed);
-                return accepted;
-            });
+                if (installer == null) throw new InvalidOperationException("无法启动安装程序。");
+            }
         }
-        catch (Exception)
-        {
-            if (accepted) MessageBox.Show("更新包下载、校验或启动失败。可从 GitHub 下载 Windows 安装包。",
-                Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return false;
-        }
+        UsageBarTray.SignalExit(Root);
+#endif
     }
 }

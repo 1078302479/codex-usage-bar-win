@@ -105,6 +105,14 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
     const [open, setOpen] = React.useState(false);
     const [pinned, setPinned] = React.useState(null);
     const [pinError, setPinError] = React.useState(null);
+    const [update, setUpdate] = React.useState('');
+    React.useEffect(() => {
+      if (!open || !pin || pinned) return;
+      const receive = event => setUpdate(typeof event.detail === 'string' ? event.detail : '');
+      window.addEventListener('usagebar-update', receive);
+      window.open('about:blank', 'usagebar-check');
+      return () => window.removeEventListener('usagebar-update', receive);
+    }, [open, pinned]);
     const pinWindow = React.useRef(null);
     const clearPin = popup => {
       if (pinWindow.current !== popup) return;
@@ -261,6 +269,11 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
         !pinned && CreditsQuery ? h(React.Suspense, { key: 'credits', fallback: h(ResetCreditView, { ...creditProps(usage, now), response: null, loading: true, onUseReset }),
           children: h(CreditsQuery, { key: usage?.account_id ?? usage?.user_id ?? 'current', usage, now, onRetry: retryCredits, onUseReset }) })
           : !pinned && showCredits ? h(ResetCreditView, { key: 'credits', ...creditProps(usage, now), response: null, onUseReset }) : null,
+        !pinned && update ? h('button', { key: 'update', type: 'button',
+          className: 'flex items-center justify-between rounded-lg bg-surface-secondary',
+          style: { width: '100%', padding: '10px 12px', marginTop: 12, fontSize: 13, color: tone({}, 1) },
+          onClick: () => { window.open('about:blank', 'usagebar-show'); setOpen(false); },
+          children: ['发现新版本 v' + update, h('span', { key: 'go', children: '查看并更新 ›' })] }) : null,
         !pinned && hasQuota && (!data.available || data.stale) ? h('div', { key: 'footer', className: 'border-t border-default pt-2 text-xs text-secondary',
           children: !data.available ? '客户端尚未提供额度数据' : '数据超过5分钟未更新 · * 标记旧值' }) : null,
       ] });

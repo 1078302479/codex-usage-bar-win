@@ -41,6 +41,8 @@ test('only the named blank window from the trusted primary renderer receives top
   assert.deepEqual(blocked, ['will-navigate', 'will-redirect', 'will-frame-navigate']);
   wire.call(manager, contents, 'secondary', () => true);
   assert.equal(opener(request).action, 'deny');
+  for (const frameName of ['usagebar-check', 'usagebar-show'])
+    assert.equal(opener({ ...request, frameName }).action, 'deny');
   wire.call(manager, contents, 'primary', () => false);
   assert.equal(opener(request).action, 'deny');
   assert.equal(transformPinMain(source + source), null);

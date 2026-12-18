@@ -18,9 +18,15 @@ Setup includes Node.js and dependencies. Leave several GB free for the locally g
 
 Starting with v0.1.2, setup and shortcuts use the project's Windows launcher. The setup wizard explains the effect on the local client's original signature. [Signing and antivirus review notes in Chinese](setup/Security.md)
 
-Starting with v0.1.1, the desktop and Start menu shortcuts check GitHub for Windows updates in the background after launch. Confirm the prompt to download the update, verify its SHA-256 checksum, and open the setup wizard. Save your work and exit Codex UsageBar before installing. Install the newest version manually once to switch from v0.1.11 or earlier to this repository’s update channel.
+Install the newest version manually once to switch from v0.1.11 or earlier to this repository’s update channel.
 
 Rerun setup after a Store client update to rebuild the local copy. Use **Settings → Apps → Installed apps → Codex UsageBar (Windows)** to uninstall. For installation failures, see `%LOCALAPPDATA%\CodexUsageBar-setup.log`.
+
+## Software updates
+
+At startup and every hour the tray checks whether 24 hours have passed since the last successful check. Manual checks bypass this interval. Preview releases are enabled by default. Save changes to apply channel preferences. If GitHub rate-limits API requests, UsageBar tries the releases page for version and checksum information.
+
+Open the update from the tray or the sidebar flyout on clients with pin support. Review the release notes, then download and verify the installer. You can cancel during download. Save your work before confirming installation. UsageBar requests a graceful shutdown of its client copy and reopens it after successful installation. If updating fails, use [Windows releases](https://github.com/1078302479/codex-usage-bar-win/releases).
 
 ## Pin the quota panel
 
@@ -36,7 +42,7 @@ If the pin is missing, check that at least one quota row is enabled in preferenc
 
 After launching Codex UsageBar, click its notification-area icon to open preferences. The icon may be under the hidden-icons chevron. You can also open **Codex UsageBar Settings** from Start. Closing preferences leaves the icon running. Right-click it to open or restart Codex, or exit the tray. Preferences open centered on the screen containing the pointer and scroll vertically on shorter displays.
 
-Preferences show the installed version and let you check for and download updates or toggle startup checks. Choose short-window quota, weekly quota, reset times and countdowns, reset credits, and whether card details start expanded.
+Preferences show the installed version and let you check for and download updates or configure automatic checks and preview releases. Choose short-window quota, weekly quota, reset times and countdowns, reset credits, and whether card details start expanded.
 
 **Codex compatibility** checks the installed Store app offline when preferences open. It lists the package version, client build, and support for sidebar quota, reset-credit details, and the pinned window. Use the recheck button after updating Codex.
 

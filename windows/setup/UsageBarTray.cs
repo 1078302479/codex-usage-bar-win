@@ -18,6 +18,9 @@ internal sealed class UsageBarTray : ApplicationContext
     private readonly System.Windows.Forms.Timer signals = new System.Windows.Forms.Timer { Interval = 200 };
     private readonly Icon artwork;
     private UsageBarSettings settings;
+    private readonly ToolStripMenuItem updateItem = new ToolStripMenuItem("软件更新");
+    private DateTime nextCheck;
+    private DateTime nextRequest;
     private bool restarting;
     private bool shuttingDown;
     private bool exitRequested;
@@ -27,13 +30,17 @@ internal sealed class UsageBarTray : ApplicationContext
         artwork = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         icon = new NotifyIcon { Text = "Codex UsageBar", Icon = artwork ?? SystemIcons.Application, ContextMenuStrip = menu };
         menu.Items.Add("打开设置", null, (sender, args) => ShowSettings());
+        menu.Items.Add(updateItem);
+        updateItem.Click += (sender, args) => { ShowSettings(); settings.ShowUpdates(); };
+        UpdateState.Changed += UpdateMenu;
+        UpdateMenu();
         menu.Items.Add("打开 Codex", null, (sender, args) =>
         {
             Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = true });
         });
         menu.Items.Add("重启 Codex", null, async (sender, args) =>
         {
-            if (restarting) return;
+            if (restarting || (settings != null && !settings.IsDisposed && settings.Updating)) return;
             restarting = true;
             try { await CodexUsageBar.ConfirmRestart(settings != null && !settings.IsDisposed ? settings : null); }
             finally { restarting = false; }
@@ -44,14 +51,36 @@ internal sealed class UsageBarTray : ApplicationContext
         {
             if (args.Button == MouseButtons.Left) ShowSettings();
         };
-        signals.Tick += (sender, args) =>
+        signals.Tick += async (sender, args) =>
         {
             if (quit.WaitOne(0)) exitRequested = true;
-            if (exitRequested) RequestExit();
-            else if (show.WaitOne(0)) ShowSettings();
+            if (exitRequested) { RequestExit(); return; }
+            if (show.WaitOne(0)) ShowSettings();
+            var now = DateTime.UtcNow;
+            if (now >= nextRequest)
+            {
+                nextRequest = now.AddSeconds(1);
+                if (File.Exists(UpdateState.Request))
+                {
+                    try { File.Delete(UpdateState.Request); updateItem.PerformClick(); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            if (now >= nextCheck && (settings == null || settings.IsDisposed || !settings.Updating))
+            {
+                nextCheck = now.AddHours(1);
+                await UpdateState.Check(false);
+            }
         };
         icon.Visible = true;
         signals.Start();
+    }
+
+    private void UpdateMenu()
+    {
+        var update = UpdateState.Current.update;
+        updateItem.Text = update == null ? "软件更新" : "发现新版本 v" + update.version + " · 查看并更新";
     }
 
     private static string InstanceName(string root)
@@ -123,6 +152,7 @@ internal sealed class UsageBarTray : ApplicationContext
     {
         if (disposing)
         {
+            UpdateState.Changed -= UpdateMenu;
             signals.Dispose();
             icon.Visible = false;
             icon.Dispose();

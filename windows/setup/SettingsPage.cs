@@ -14,7 +14,7 @@ internal sealed partial class UsageBarSettings
         var originalPadding = Padding;
         var originalSize = Size;
         var originalScroll = AutoScrollMinSize;
-        var switches = new[] { shortQuota, weeklyQuota, resetTimes, resetCards, expandCards, autoCheck };
+        var switches = new[] { shortQuota, weeklyQuota, resetTimes, resetCards, expandCards, autoCheck, previews };
         bool ready = false;
         var loaded = new TaskCompletionSource<bool>();
         Action fallback = () =>
@@ -39,12 +39,15 @@ internal sealed partial class UsageBarSettings
                 values = initial ? Array.ConvertAll(switches, item => item.Checked) : null,
                 status = saveStatus.Text, update = updateStatus.Text, compatibility = compatibilityStatus.Text,
                 canDownload = download.Enabled, canCheck = check.Enabled, canScan = recheckCompatibility.Enabled,
-                busy = saving || downloading
+                busy = saving || downloading, release = available, lastCheck = lastCheck.Text,
+                progress = percent, cancelable = cancellation != null, prepared = prepared != null,
+                showUpdates = showUpdates
             };
-            try { view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(data)); }
+            try { view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(data)); showUpdates = false; }
             catch (InvalidOperationException) { fallback(); }
             catch (System.Runtime.InteropServices.COMException) { fallback(); }
         };
+        openUpdateTab = () => sync(false);
         try
         {
             body.Enabled = false;
@@ -97,12 +100,14 @@ internal sealed partial class UsageBarSettings
                         loaded.TrySetResult(true);
                         return;
                     }
+                    if (ready && command == "cancel" && cancellation != null) { cancellation.Cancel(); return; }
                     if (!ready || saving || downloading) return;
+                    if (command == "releases") { OpenReleases(); return; }
                     if (command == "scan" && recheckCompatibility.Enabled) await RefreshCompatibility();
                     else if (command == "check" && check.Enabled) await CheckUpdate();
-                    else if (command == "download" && download.Enabled) await DownloadUpdate();
+                    else if (command == (prepared == null ? "download" : "install") && download.Enabled) await DownloadUpdate();
                     else if (command == "restart") await Restart();
-                    else if (command != null && System.Text.RegularExpressions.Regex.IsMatch(command, @"^save:[01]{6}\z"))
+                    else if (command != null && System.Text.RegularExpressions.Regex.IsMatch(command, @"^save:[01]{7}\z"))
                     {
                         for (int i = 0; i < switches.Length; i++) switches[i].Checked = command[5 + i] == '1';
                         await Save();

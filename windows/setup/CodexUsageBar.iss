@@ -8,8 +8,8 @@ AppName=Codex UsageBar (Windows)
 #endif
 AppVersion={#AppVersion}
 AppPublisher=Codex UsageBar
-AppPublisherURL=https://github.com/1078302479/codex-usage-bar/tree/windows
-AppSupportURL=https://github.com/1078302479/codex-usage-bar/issues
+AppPublisherURL=https://github.com/1078302479/codex-usage-bar-win
+AppSupportURL=https://github.com/1078302479/codex-usage-bar-win/issues
 #ifdef SmokeTest
 DefaultDirName={localappdata}\Programs\CodexUsageBar-SmokeTest
 #else
@@ -57,12 +57,18 @@ Name: "{userprograms}\Codex UsageBar"; Filename: "{app}\CodexUsageBar.exe"; Work
 Name: "{userprograms}\Codex UsageBar Settings"; Filename: "{app}\CodexUsageBar.exe"; Parameters: "settings"; WorkingDir: "{app}"; Tasks: startmenuicon
 
 [Run]
+Filename: "{app}\CodexUsageBar.exe"; WorkingDir: "{app}"; Flags: nowait; Check: IsUsageBarUpdate
 Filename: "{app}\CodexUsageBar.exe"; Parameters: "tray"; Description: "Start the Codex UsageBar tray icon"; Flags: postinstall nowait skipifsilent
 #endif
 
 [Code]
 var
   CopyPreparationFailed: Boolean;
+
+function IsUsageBarUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:USAGEBARUPDATE|0}') = '1';
+end;
 
 function RunLauncher(const FileName, Args: String; var ExitCode: Integer): Boolean;
 begin
@@ -79,6 +85,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Launcher: String;
+  Attempts: Integer;
 begin
   Result := '';
   if not FileExists(ExpandConstant('{app}\.local\windows-sidebar-client\ChatGPT.exe')) then
@@ -86,6 +93,12 @@ begin
   Launcher := ExpandConstant('{tmp}\CodexUsageBar.exe');
   if not FileExists(Launcher) then
     ExtractTemporaryFile('CodexUsageBar.exe');
+  if IsUsageBarUpdate then
+    for Attempts := 1 to 20 do
+    begin
+      if CheckClientClosed(Launcher) then Exit;
+      Sleep(500);
+    end;
   if not CheckClientClosed(Launcher) then
     Result := 'Exit Codex UsageBar and select Exit tray from its notification-area icon, then try again.';
 end;

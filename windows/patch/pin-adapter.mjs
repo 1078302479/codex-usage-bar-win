@@ -15,6 +15,27 @@ function pinBounds(frameName, name, zoom) {
   };
 }
 
+// Only a validated version crosses into the renderer. The tray handles the fixed settings request.
+function updateNotice(contents, show) {
+  const fs = process.getBuiltinModule('node:fs/promises');
+  const path = process.getBuiltinModule('node:path');
+  const client = path.dirname(process.execPath);
+  if (path.basename(client) !== 'windows-sidebar-client') return;
+  const local = path.dirname(client);
+  if (show) {
+    void fs.writeFile(path.join(local, 'show-update'), '', { flag: 'wx' }).catch(() => {});
+    return;
+  }
+  void Promise.all(['update-notice.json', 'windows-sidebar-version.txt'].map(file =>
+    fs.readFile(path.join(local, file), 'utf8'))).then(([text, installed]) => {
+    const notice = JSON.parse(text);
+    const version = notice.update?.version;
+    return notice.installed === installed.trim() && typeof version === 'string' && /^\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(version) ? version : '';
+  }).catch(() => '').then(version => contents.executeJavaScript(
+    'window.dispatchEvent(new CustomEvent("usagebar-update",{detail:' + JSON.stringify(version) + '}))'
+  )).catch(() => {});
+}
+
 export function transformPinMain(source) {
   // Reuse the existing primary-renderer and trusted-page checks for native comment popups.
   const openers = [...source.matchAll(/(\w+)\.setWindowOpenHandler\(\(\{disposition:\w+,url:(\w+),frameName:(\w+)\}\)=>\{/g)]
@@ -36,6 +57,9 @@ export function transformPinMain(source) {
   const name = JSON.stringify(PIN_FRAME);
   const conditions = '"primary"===' + mode + '&&' + trusted + '(' + contents + '.getURL(),this.options.moduleDir)';
   const pinFrame = name + '+":"';
+  const notice = 'if(' + frame + '==="usagebar-check"||' + frame + '==="usagebar-show"){' +
+    'if(' + url + '==="about:blank"&&' + conditions + '){(' + updateNotice.toString() + ')(' + contents + ',' + frame + '==="usagebar-show")}' +
+    'return{action:"deny"}}';
   const allow = 'if(' + frame + '.startsWith(' + pinFrame + ')){if(' + url + '!=="about:blank"||!(' + conditions + '))return{action:"deny"};' +
     'const bounds=(' + pinBounds.toString() + ')(' + frame + ',' + name + ',' + contents + '.getZoomFactor());' +
     'if(!bounds)return{action:"deny"};return{action:"allow",outlivesOpener:false,overrideBrowserWindowOptions:{...bounds,' +
@@ -46,7 +70,7 @@ export function transformPinMain(source) {
     child + '.webContents.setWindowOpenHandler(()=>({action:"deny"}));' +
     'for(const event of ["will-navigate","will-redirect","will-frame-navigate"])' +
     child + '.webContents.on(event,e=>e.preventDefault());return;}';
-  return source.slice(0, start) + allow + source.slice(start, createdAt) + secure + source.slice(createdAt);
+  return source.slice(0, start) + notice + allow + source.slice(start, createdAt) + secure + source.slice(createdAt);
 }
 
 export function discoverPortal(source) {

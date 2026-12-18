@@ -33,7 +33,7 @@ Click the notification-area icon or open **Codex UsageBar Settings** from Start.
 | Tab | What you can do |
 | --- | --- |
 | Sidebar | Preview quota windows, countdowns and credit details. Save and confirm a Codex restart to apply changes. |
-| Updates | Check manually or toggle startup checks. After you confirm the download, UsageBar verifies SHA-256 before opening the installer. |
+| Updates | Check daily or manually. Previews are enabled by default. Review the notes, download and verify, then confirm installation and restart. |
 | Compatibility | Check the installed Store app offline for sidebar, reset credit and pinned window support. |
 
 [Installation, upgrades and removal](windows/README.en.md) · [Build from source](windows/README.en.md#build-and-install-the-local-test-version) · [Sidebar patch notes](windows/patch/README.md) · [Apache 2.0 license](LICENSE)

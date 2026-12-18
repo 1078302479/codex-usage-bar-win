@@ -77,6 +77,15 @@ dialog::backdrop{background:#101b303e;backdrop-filter:blur(4px)}dialog p{margin:
 .native #result{line-height:2;font-weight:500;font-size:14px}
 .native #download{display:inline-flex;margin-left:8px}
 .native #download[hidden]{display:none}
+#releaseDialog{width:min(460px,94vw)}
+#releaseDialog pre{font:inherit;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;max-height:36vh;overflow:auto;background:var(--soft);border-radius:12px;padding:14px}
+#releaseDialog progress{width:100%;accent-color:var(--blue)}
+#releaseDialog .row:first-child{justify-content:space-between}
+#releaseDialog .row,#updates .row{flex-wrap:wrap}
+#updates .panel button{margin-top:10px}
+#updates .panel{margin:0;padding:14px}
+#updates label{padding:12px 0}
+#releaseDialog #closeUpdate{margin:0;padding:4px 8px}
 </style>
 <main>
 <header><div class="mark"><span class="logo"><i></i><i></i><i></i></span>Codex UsageBar <small>Windows 版</small></div>
@@ -87,7 +96,7 @@ dialog::backdrop{background:#101b303e;backdrop-filter:blur(4px)}dialog p{margin:
 <nav></nav>
 <div id="display"></div>
 <div id="updates" hidden>
-<div class="panel"><h2>Codex UsageBar</h2><p>当前版本 v0.1.10 · Windows x64</p><p id="version" role="status"></p><button class="primary" id="check">检查更新</button></div>
+<div class="panel"><h2>Codex UsageBar</h2><p>当前版本 v0.1.12 · Windows x64</p><p id="version" role="status"></p><button class="primary" id="check">检查更新</button></div>
 </div>
 <div id="compat" hidden>
 <div class="panel"><h2 id="result" role="status">当前版本兼容</h2><p>Microsoft Store · Codex x64</p><button class="outline" id="scan">重新检测</button></div>
@@ -107,9 +116,15 @@ dialog::backdrop{background:#101b303e;backdrop-filter:blur(4px)}dialog p{margin:
 <div class="hint"></div>
 </article>
 </div>
-<footer><span role="status" id="status">设置仅保存在本次预览中</span><span>Codex UsageBar　v0.1.10</span></footer>
+<footer><span role="status" id="status">设置仅保存在本次预览中</span><span>Codex UsageBar　v0.1.12</span></footer>
 </main>
 <dialog><h2></h2><p></p><div class="row"><button id="cancel"></button><button class="primary" id="confirm"></button></div></dialog>
+<dialog id="releaseDialog">
+<div class="row"><h2>软件更新</h2><button id="closeUpdate" aria-label="关闭">×</button></div>
+<p id="targetVersion"></p><h3>版本说明</h3><pre id="notes"></pre>
+<progress max="100" aria-label="下载进度" hidden></progress><p id="transfer" role="status"></p>
+<div class="row"><button id="releaseLink">前往发布页</button><button class="primary" id="download">下载并校验</button></div>
+</dialog>
 <script>
 const $=s=>document.querySelector(s)
 const paths={
@@ -143,13 +158,14 @@ const options=[
  ['timer','重置时间与倒计时','按北京时间显示下次重置时间'],
  ['card','重置卡','显示可用数量和到期提醒'],
  ['','默认展开卡片明细',''],
- ['refresh','自动检查更新','启动时检查 Windows 版更新']
+ ['refresh','自动检查更新','每 24 小时检查一次，发现新版时提醒'],
+ ['shield','接收预发布版','关闭后只检查正式版']
 ]
 const inputs=options.map(([symbol,title,desc],i)=>{
  const label=document.createElement('label')
  if(!symbol)label.className='child'
  label.innerHTML=(symbol?'<span class="badge">'+icon(symbol)+'</span>':'')+'<span><b>'+title+'</b><small>'+desc+'</small></span><input type="checkbox" role="switch" checked>'
- $(i===5?'#updates':'#display').append(label)
+ $(i>=5?'#updates':'#display').append(label)
  label.onchange=()=>{expanded=inputs[4].checked;render();statusText('预览已更新，设置尚未保存')}
  return label.querySelector('input')
 })
@@ -219,7 +235,7 @@ $('#pin').onclick=()=>show(!pinned,pinned)
 rail.onclick=()=>show(false)
 rail.onmouseenter=()=>{if(closed)show(false)}
 $('#expand').onclick=()=>{expanded=!expanded;render()}
-window.onkeydown=e=>{if(e.key==='Escape'&&!$('dialog').open&&!pinned)show(false,true)}
+window.onkeydown=e=>{if(e.key==='Escape'&&!$('dialog[open]')&&!pinned)show(false,true)}
 function modal(title,body,no,yes,action){
  const box=$('dialog')
  $('dialog h2').textContent=title
@@ -249,11 +265,16 @@ if(host){
  $('#report').hidden=true
  $('#result').textContent='正在检测本机 Codex…'
  $('#result').setAttribute('role','status')
- $('#check').insertAdjacentHTML('afterend','<button id="download" class="primary" hidden>下载安装</button>')
+ const detail=$('#releaseDialog')
+ $('#check').insertAdjacentHTML('beforebegin','<small id="lastCheck"></small><div class="row"><button class="outline" id="details" hidden>查看并更新</button><button id="releases">发布页</button></div>')
+ $('#details').onclick=()=>detail.showModal()
+ $('#closeUpdate').onclick=()=>detail.close()
+ $('#releaseLink').onclick=()=>host.postMessage('releases')
+ detail.oncancel=e=>{if($('#closeUpdate').disabled)e.preventDefault()}
  for(const b of document.querySelectorAll('.ticket button')){
   b.onclick=()=>modal('重置卡预览','此处为示例。请在 Codex 侧栏额度弹框中点击「使用」，前往使用限额重置。','关闭','知道了',()=>{})
  }
- for(const id of ['restart','scan','check','download']){
+ for(const id of ['restart','scan','check','releases']){
   $('#'+id).onclick=()=>host.postMessage(id)
  }
  $('#save').onclick=()=>host.postMessage('save:'+values().map(Number).join(''))
@@ -270,8 +291,24 @@ if(host){
   $('#version').textContent=data.update
   $('#result').textContent=data.compatibility
   $('#check').disabled=data.busy||!data.canCheck
-  $('#download').hidden=!data.canDownload
-  $('#download').disabled=data.busy
+  $('#lastCheck').textContent=data.lastCheck
+  $('#details').hidden=!data.release
+  $('#details').disabled=!data.canDownload
+  if(data.release){
+   $('#targetVersion').textContent='v'+data.version+' → v'+data.release.version+(data.release.preview?' · 预发布版':'')
+   if($('#notes').textContent!==data.release.notes)$('#notes').textContent=data.release.notes||'此版本未提供说明。'
+  }else detail.close()
+  $('#transfer').textContent=data.update
+  $('#releaseDialog progress').hidden=!data.cancelable
+  $('#releaseDialog progress').value=data.progress??0
+  $('#download').textContent=data.cancelable?'取消下载':data.prepared?'安装并重启':'下载并校验'
+  $('#download').disabled=!data.cancelable&&(data.busy||!data.canDownload)
+  $('#download').onclick=()=>host.postMessage(data.cancelable?'cancel':data.prepared?'install':'download')
+  $('#closeUpdate').disabled=data.busy
+  if(data.showUpdates){
+   $('nav').children[1].click()
+   if(data.release&&!detail.open)detail.showModal()
+  }
   $('#scan').disabled=data.busy||!data.canScan
   for(const id of ['restart','save','reset'])$('#'+id).disabled=data.busy
   for(const input of inputs)input.disabled=data.busy
@@ -301,19 +338,47 @@ $('#scan').onclick=()=>{
  },900)
 }
 $('#report').innerHTML=['侧栏额度','重置卡明细','置顶窗口'].map(n=>'<div class="row item">'+n+'<span style="color:var(--mint)">✓ 支持</span></div>').join('')
-let available=false
+const detail=$('#releaseDialog'),action=$('#download'),bar=$('#releaseDialog progress')
+let timer
+$('#closeUpdate').onclick=()=>detail.close()
+$('#releaseLink').onclick=()=>window.open('https://github.com/1078302479/codex-usage-bar-win/releases','_blank','noopener')
 $('#check').onclick=()=>{
- if(available)return modal('下载并安装更新？','正式版会校验安装包并打开安装向导。请先保存工作并退出 Codex UsageBar。','取消','模拟安装',()=>{
-  $('#version').textContent='已模拟打开安装向导，未下载文件'
- })
- $('#check').disabled=true
- $('#version').textContent='检查中…'
- setTimeout(()=>{
-  available=true
-  $('#check').disabled=false
-  $('#version').textContent='发现新版本 v0.1.11（示例）'
-  $('#check').textContent='下载安装'
- },900)
+ $('#version').textContent='发现新版本 v0.1.13（示例）'
+ $('#targetVersion').textContent='v0.1.12 → v0.1.13 · '+(inputs[6].checked?'预发布版':'正式版')
+ $('#notes').textContent='示例更新说明：新增后台更新提醒、下载进度和安装前确认。'
+ $('#transfer').textContent='本次操作仅演示更新流程。'
+ detail.showModal()
+}
+detail.oncancel=e=>{if(timer)e.preventDefault()}
+action.onclick=()=>{
+ if(timer){
+  clearInterval(timer);timer=null
+  $('#closeUpdate').disabled=false
+  action.textContent='下载并校验'
+  bar.hidden=true;bar.value=0
+  $('#transfer').textContent='已取消下载。'
+  return
+ }
+ if(bar.value===100){
+  detail.close()
+  modal('安装并重启？','这是交互预览，不会退出客户端或安装文件。','取消','模拟安装',()=>{
+   $('#version').textContent='已模拟安装并重启。'
+  })
+  return
+ }
+ bar.hidden=false;bar.value=0
+ $('#closeUpdate').disabled=true
+ action.textContent='取消下载'
+ timer=setInterval(()=>{
+  bar.value+=5
+  $('#transfer').textContent='正在下载 '+bar.value+'%'
+  if(bar.value===100){
+   clearInterval(timer);timer=null
+   $('#closeUpdate').disabled=false
+   action.textContent='安装并重启'
+   $('#transfer').textContent='模拟校验通过，保存工作后可安装并重启。'
+  }
+ },180)
 }
 }
 render()
