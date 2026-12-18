@@ -1,8 +1,8 @@
 # Codex UsageBar for Windows
 
-[简体中文](README.md) · [Windows release in the original repository](https://github.com/1078302479/codex-usage-bar/releases/tag/windows-v0.1.7) · [macOS edition](https://github.com/1078302479/codex-usage-bar/tree/main)
+[简体中文](README.md) · [Windows release](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12) · [macOS edition](https://github.com/1078302479/codex-usage-bar/tree/main)
 
-This standalone repository contains the Windows source, tests, installer, and documentation from the original project's Windows branch. Existing installers and in-app updates use the Windows release channel in the original repository.
+This standalone repository contains the Windows source, tests, installer, and documentation from the original project's Windows branch. Starting with v0.1.12, automatic checks, manual checks and downloads use this Windows repository. Users of v0.1.11 or earlier must install this build manually once.
 
 See remaining short-window and weekly quota in the Codex sidebar. Hover for reset times in Beijing time, countdowns, and reset-credit details. Card details open expanded. **Use** takes you to the **Usage limit resets** section of Codex settings.
 
@@ -11,7 +11,7 @@ Hover over the sidebar quota, then click the pin in the upper-right corner of th
 ## Download and install
 
 1. Install the official Codex app from the Microsoft Store on **Windows 11 x64**.
-2. Download and run **CodexUsageBar-Windows-x64-Setup.exe**, then follow the wizard. The installer includes the runtime. [Download the EXE](https://github.com/1078302479/codex-usage-bar/releases/download/windows-v0.1.7/CodexUsageBar-Windows-x64-Setup.exe)
+2. Download and run **CodexUsageBar-Windows-x64-Setup.exe**, then follow the wizard. The installer includes the runtime. [Download the EXE](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)
 3. Save your work and exit Codex, then open **Codex UsageBar** from the desktop or Start menu.
 
 This community preview generates a separate client copy from the installed Store app. The installer is unsigned, so Windows may display an unknown-publisher prompt. [Compatibility, upgrade and uninstall instructions](windows/README.en.md)
@@ -26,7 +26,7 @@ Open preferences from the notification-area icon or **Codex UsageBar Settings** 
 - After unpinning, hover or click the sidebar quota to reopen the flyout. Pin errors identify which stage failed.
 - Reset-credit details refresh when needed. Retry failed queries directly from the flyout.
 
-The GitHub download links point to the public **v0.1.7** prerelease. The Windows guide covers building and installing the local test version. [Build and install the local test version](windows/README.en.md#build-and-install-the-local-test-version)
+The GitHub download links point to the public **v0.1.12** prerelease. The Windows guide covers building and installing the local test version. [Build and install the local test version](windows/README.en.md#build-and-install-the-local-test-version)
 
 ## Windows screenshots
 

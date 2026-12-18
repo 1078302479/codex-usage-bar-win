@@ -11,7 +11,7 @@
 ## 安装
 
 1. 在 Windows 11 x64 上先通过 Microsoft Store 安装官方 Codex。
-2. 下载并双击 [CodexUsageBar-Windows-x64-Setup.exe](https://github.com/1078302479/codex-usage-bar/releases/download/windows-v0.1.7/CodexUsageBar-Windows-x64-Setup.exe)，按安装向导完成。
+2. 下载并双击 [CodexUsageBar-Windows-x64-Setup.exe](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)，按安装向导完成。
 3. 保存工作并退出当前 Codex，从桌面或开始菜单打开 **Codex UsageBar**。
 
 安装包自带 Node.js 和所需依赖。安装过程会用本机 Store 客户端生成副本，需要预留几 GB 磁盘空间。已实测客户端内部版本 `26.1103.31037`，对应 Store 包 `26.1103.3517.0`。遇到其他客户端版本时，安装程序会先做兼容性检查。安装包尚未签名，Windows 可能显示发布者未知。
@@ -93,7 +93,7 @@ node windows/server.mjs --demo
 
 ## 构建与安装本机测试版
 
-公开预发布版可从 GitHub 下载，本机测试版 v0.1.10 使用包含近期改动的工作区构建。 [Windows v0.1.7 发布页](https://github.com/1078302479/codex-usage-bar/releases/tag/windows-v0.1.7)
+公开预发布版可从 GitHub 下载，本机测试版 v0.1.10 使用包含近期改动的工作区构建。 [Windows v0.1.12 发布页](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
 
 安装 Inno Setup 6.7.4 后，从仓库根目录运行以下命令。
 

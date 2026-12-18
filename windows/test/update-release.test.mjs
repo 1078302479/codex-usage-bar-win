@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { downloadWindowsUpdate, findWindowsUpdate } from '../patch/update-release.mjs';
 
 const filename = 'CodexUsageBar-Windows-x64-Setup.exe';
-const downloadRoot = 'https://github.com/1078302479/codex-usage-bar/releases/download/';
+const downloadRoot = 'https://github.com/1078302479/codex-usage-bar-win/releases/download/';
 const bytes = Buffer.from('sample installer bytes');
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 const metadata = { version: '0.1.11', sha256, size: bytes.length };
@@ -27,6 +27,7 @@ test('finds the highest usable Windows release across pages and accepts preview 
     release('1.2.0', { browser_download_url: 'https://example.com/setup.exe' }), ...Array(95).fill({})];
   const pages = [];
   const request = async url => {
+    assert.equal(new URL(url).pathname, '/repos/1078302479/codex-usage-bar-win/releases');
     pages.push(new URL(url).searchParams.get('page'));
     return Response.json(pages.length === 1 ? firstPage : [release('0.1.11'), release('0.1.10')]);
   };

@@ -6,7 +6,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 
-const REPOSITORY = '1078302479/codex-usage-bar';
+const REPOSITORY = '1078302479/codex-usage-bar-win';
 const INSTALLER = 'CodexUsageBar-Windows-x64-Setup.exe';
 const VERSION = /^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
 const SHA256 = /^[a-f0-9]{64}$/i;

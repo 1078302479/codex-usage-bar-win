@@ -1,8 +1,8 @@
 # Codex UsageBar for Windows
 
-[English](README.en.md) · [原仓库 Windows 发布页](https://github.com/1078302479/codex-usage-bar/releases/tag/windows-v0.1.7) · [macOS 版](https://github.com/1078302479/codex-usage-bar/tree/main)
+[English](README.en.md) · [Windows 发布页](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12) · [macOS 版](https://github.com/1078302479/codex-usage-bar/tree/main)
 
-这是从原项目 Windows 分支拆出的独立仓库，包含 Windows 源码、测试、安装器和文档。现有安装包与应用内更新仍使用原仓库的 Windows 发布渠道。
+这是从原项目 Windows 分支拆出的独立仓库，包含 Windows 源码、测试、安装器和文档。从 v0.1.12 起，自动检查、手动检查和安装包下载均使用 Windows 独立仓库。v0.1.11 及更早版本需手动安装本版一次。
 
 在 Windows 版 Codex 的左侧导航栏查看短周期和每周剩余额度。悬停可查看北京时间的重置时间、倒计时和重置卡明细。卡片明细默认展开，点击「使用」可定位到 Codex 设置里的「使用限额重置」。
 
@@ -11,7 +11,7 @@
 ## 下载与安装
 
 1. 在 **Windows 11 x64** 上通过 Microsoft Store 安装官方 Codex。
-2. 下载并双击 **CodexUsageBar-Windows-x64-Setup.exe**，按向导完成安装。运行环境已包含在安装包里。[直接下载 EXE](https://github.com/1078302479/codex-usage-bar/releases/download/windows-v0.1.7/CodexUsageBar-Windows-x64-Setup.exe)
+2. 下载并双击 **CodexUsageBar-Windows-x64-Setup.exe**，按向导完成安装。运行环境已包含在安装包里。[直接下载 EXE](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)
 3. 保存工作并退出当前 Codex，再从桌面或开始菜单打开 **Codex UsageBar**。
 
 这是社区预览版。安装程序从本机的 Store 版 Codex 生成独立副本。安装包尚未签名，Windows 可能提示发布者未知。[兼容性、升级和卸载说明](windows/README.md)
@@ -26,7 +26,7 @@
 - 取消置顶后可再次悬停或点击侧栏额度。打开置顶小窗失败时，提示会指出失败环节。
 - 重置卡明细在需要时主动刷新，查询失败后可在弹框里重试。
 
-GitHub 下载链接指向公开预发布版 **v0.1.7**。本机构建的生成和安装步骤见 Windows 指南。 [构建与安装本机测试版](windows/README.md#构建与安装本机测试版)
+GitHub 下载链接指向公开预发布版 **v0.1.12**。本机构建的生成和安装步骤见 Windows 指南。 [构建与安装本机测试版](windows/README.md#构建与安装本机测试版)
 
 ## Windows 界面截图
 

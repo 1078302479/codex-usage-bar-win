@@ -11,7 +11,7 @@ Source builds embed the settings page using WebView2. The preview uses sample da
 ## Install
 
 1. Install the official Microsoft Store edition of Codex on Windows 11 x64.
-2. Download and run [CodexUsageBar-Windows-x64-Setup.exe](https://github.com/1078302479/codex-usage-bar/releases/download/windows-v0.1.7/CodexUsageBar-Windows-x64-Setup.exe).
+2. Download and run [CodexUsageBar-Windows-x64-Setup.exe](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe).
 3. Save your work and exit Codex, then open **Codex UsageBar** from the desktop or Start menu.
 
 Setup includes Node.js and dependencies. Leave several GB free for the locally generated client copy. Setup is unsigned and checks the Store client for compatibility. It was tested with internal build `26.1103.31037` in Store package `26.1103.3517.0`.
@@ -70,7 +70,7 @@ Run the automated checks with `pnpm --dir windows test`.
 
 ## Build and install the local test version
 
-Download the public prerelease from GitHub. Build the local v0.1.10 test installer from a workspace containing the recent changes. [Windows v0.1.7 release](https://github.com/1078302479/codex-usage-bar/releases/tag/windows-v0.1.7)
+Download the public prerelease from GitHub. Build the local v0.1.10 test installer from a workspace containing the recent changes. [Windows v0.1.12 release](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
 
 Install Inno Setup 6.7.4, then run these commands from the repository root.
 
