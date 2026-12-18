@@ -50,12 +50,14 @@ test('quota flyout uses the native menu surface and official theme classes', () 
   assert.equal(tree.props.contentWidth, 'menuReadout');
   assert.equal(tree.props.openOnHover, true);
   assert.equal(tree.props.modal, false);
-  assert.equal(tree.props.contentStyle.width, 'max-content');
+  assert.equal(tree.props.contentStyle.width, 350);
   assert.ok(tree.props.contentStyle.maxWidth.includes('100vw'));
   const content = JSON.stringify(tree.props.children);
   assert.ok(content.includes('text-default'));
   assert.ok(content.includes('bg-surface-secondary'));
-  assert.ok(content.includes('bg-text'));
+  assert.match(content, /repeating-linear-gradient/);
+  assert.match(content, /5 小时额度/);
+  assert.ok(content.includes(tree.props.triggerButton.props.children[0].props.children[1].props.style.color));
   assert.equal(/#[0-9a-f]{3,8}/i.test(content), false);
   assert.ok(content.includes('nowrap'));
   let prevented = false;
@@ -78,7 +80,7 @@ test('display preferences independently hide quota rows, reset times, and credit
   const tree = JSON.stringify(Component({ usage }).props);
   assert.match(tree, /周额度/);
   assert.match(tree, /77%/);
-  assert.doesNotMatch(tree, /5h额度|87%|重置时间未知|北京时间/);
+  assert.doesNotMatch(tree, /5 小时额度|87%|重置时间未知|北京时间/);
 
   const hidden = displayPreferences({ ...preferences, showWeekly: false });
   assert.equal(createSidebarQuota(React, jsx, menu, nativeWindowData, null, credits, hidden)({ usage }), null);

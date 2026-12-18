@@ -1,10 +1,11 @@
 import { parse } from 'acorn';
 
-async function rendererAssets(archive) {
+export async function rendererAssets(archive) {
   const index = (await archive.read('webview/index.html')).toString();
   const initial = [...index.matchAll(/<script\b[^>]*\bsrc="(\/assets\/[\w.-]+\.js)"/g)]
     .map(match => `webview${match[1]}`);
   const maps = [];
+  const direct = new Set();
   for (const path of initial) {
     const source = (await archive.read(path)).toString();
     if (!source.includes('__webpack_require__') || !source.includes('assets/async/')) continue;
@@ -18,9 +19,22 @@ async function rendererAssets(archive) {
       }
     }
     walk(ast, node => {
-      if (node.type !== 'AssignmentExpression' || node.left?.property?.name !== 'u'
-          || !source.slice(node.right.start, node.right.end).includes('"assets/async/"')) return;
+      if (node.type !== 'AssignmentExpression' || node.left?.property?.name !== 'u') return;
+      let asyncPath = false;
       walk(node.right, child => {
+        if (child.type === 'Literal' && child.value === 'assets/async/'
+            || child.type === 'TemplateElement' && child.value.cooked === 'assets/async/') asyncPath = true;
+      });
+      if (!asyncPath) return;
+      walk(node.right, child => {
+        if (child.type === 'ConditionalExpression' && child.test.type === 'BinaryExpression'
+            && child.test.operator === '===' && child.consequent.type === 'TemplateLiteral') {
+          const [id, binding] = [child.test.left, child.test.right].sort((a, b) => a.type === 'Literal' ? -1 : 1);
+          const [prefix, suffix] = child.consequent.quasis.map(part => part.value.cooked);
+          if (Number.isSafeInteger(id.value) && binding.type === 'Identifier' && prefix === 'assets/'
+              && child.consequent.expressions.length === 1 && child.consequent.expressions[0].name === binding.name
+              && /^\.[a-f0-9]+\.js$/.test(suffix)) direct.add(`webview/assets/${id.value}${suffix}`);
+        }
         if (child.type !== 'ObjectExpression' || !child.properties.length) return;
         const files = child.properties.map(property => ({ id: property.key?.value, hash: property.value?.value }));
         if (files.every(file => Number.isSafeInteger(file.id) && typeof file.hash === 'string' && /^[a-f0-9]+$/.test(file.hash))) {
@@ -30,7 +44,7 @@ async function rendererAssets(archive) {
     });
   }
   if (maps.length !== 1) throw new Error('Desktop renderer chunk map is unavailable or ambiguous');
-  return { initial, allowed: new Set([...initial, ...maps[0]]) };
+  return { initial, direct, allowed: new Set([...initial, ...direct, ...maps[0]]) };
 }
 
 // Resolve top-level require() edges only. Loading a renderer chunk registers its

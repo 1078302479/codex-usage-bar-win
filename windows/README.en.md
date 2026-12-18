@@ -6,6 +6,8 @@ See short-window and weekly quota in the Codex desktop sidebar. Hover for reset 
 
 This experimental community build generates a separate client copy from your installed client. Modifying the copy invalidates the original executable signature. If Windows or your organization blocks the copy, use the official installation. Project source is licensed under [Apache 2.0](../LICENSE).
 
+Source builds embed the settings page using WebView2. The preview uses sample data while the sidebar reads client data. High contrast mode or a WebView2 initialization failure selects the native settings form. The first build downloads and verifies the WebView2 SDK from NuGet.
+
 ## Install
 
 1. Install the official Microsoft Store edition of Codex on Windows 11 x64.

@@ -51,9 +51,30 @@ try {
     foreach ($file in @('package.json', 'LICENSE', 'dist')) {
         Copy-Item -LiteralPath (Join-Path $windowsDirectory "node_modules/acorn/$file") -Destination $acorn -Recurse
     }
+    $sdk = Join-Path $packageDir 'webview2-1.0.2903.40.zip'
+    if (-not (Test-Path -LiteralPath $sdk)) {
+        $package = Join-Path $work 'sdk.zip'
+        & curl.exe -fsSL --retry 2 --output $package 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg'
+        if ($LASTEXITCODE -ne 0) { throw 'WebView2 SDK download failed.' }
+        Move-Item -LiteralPath $package -Destination $sdk
+    }
+    if ((Get-FileHash -LiteralPath $sdk -Algorithm SHA256).Hash -ne 'ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74') {
+        throw 'WebView2 SDK checksum mismatch.'
+    }
+    $web = Join-Path $work 'webview2'
+    Expand-Archive -LiteralPath $sdk -DestinationPath $web
+    foreach ($file in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll')) {
+        Copy-Item -LiteralPath (Join-Path $web "lib/net462/$file") -Destination $payload
+    }
+    Copy-Item -LiteralPath (Join-Path $web 'runtimes/win-x64/native/WebView2Loader.dll') -Destination $payload
+    foreach ($file in @('LICENSE.txt','NOTICE.txt')) {
+        Copy-Item -LiteralPath (Join-Path $web $file) -Destination (Join-Path $payload "WebView2-$file")
+    }
     $launcher = Join-Path $payload 'CodexUsageBar.exe'
     $cscArgs = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
         '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', '/reference:System.Web.Extensions.dll',
+        "/reference:$payload/Microsoft.Web.WebView2.Core.dll", "/reference:$payload/Microsoft.Web.WebView2.WinForms.dll",
+        "/resource:$windowsDirectory/design.html,Settings.html",
         "/win32icon:$(Join-Path $PSScriptRoot 'UsageBar.ico')", "/out:$launcher")
     if ($SmokeTest) { $cscArgs += '/define:USAGEBAR_SMOKE' }
     $sources = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | Select-Object -ExpandProperty FullName

@@ -1,5 +1,5 @@
 import { parse } from 'acorn';
-import { discoverModuleDependencies } from './module-dependencies.mjs';
+import { discoverModuleDependencies, rendererAssets } from './module-dependencies.mjs';
 
 export const PIN_FRAME = 'codex-usagebar-pinned-quota-v1';
 
@@ -17,11 +17,16 @@ function pinBounds(frameName, name, zoom) {
 
 export function transformPinMain(source) {
   // Reuse the existing primary-renderer and trusted-page checks for native comment popups.
-  const openers = [...source.matchAll(/(\w+)\.setWindowOpenHandler\(\(\{disposition:\w+,url:(\w+),frameName:(\w+)\}\)=>\{(?=let \w+=.{1,100};if\([^;]{1,400}browserCommentPopupWindowCreatedHandlers)/g)];
+  const openers = [...source.matchAll(/(\w+)\.setWindowOpenHandler\(\(\{disposition:\w+,url:(\w+),frameName:(\w+)\}\)=>\{/g)]
+    .filter(match => {
+      const start = match.index + match[0].length;
+      const commentPopup = source.slice(start, start + 3000).match(/browserCommentPopupWindowCreatedHandlers\.size>0&&"about:blank"===(\w+)&&"primary"===/);
+      return commentPopup?.[1] === match[2];
+    });
   if (openers.length !== 1) return null;
   const [opening, contents, url, frame] = openers[0];
   const start = openers[0].index + opening.length;
-  const guard = source.slice(start, start + 550).match(/&&"primary"===(\w+)&&(\w+)\((\w+)\.getURL\(\),this\.options\.moduleDir\)/);
+  const guard = source.slice(start, start + 3000).match(/browserCommentPopupWindowCreatedHandlers\.size>0&&"about:blank"===\w+&&"primary"===(\w+)&&(\w+)\((\w+)\.getURL\(\),this\.options\.moduleDir\)/);
   if (!guard || guard[3] !== contents) return null;
   const [, mode, trusted] = guard;
   const created = new RegExp('\\b' + contents + '\\.on\\("did-create-window",\\((\\w+),(\\w+)\\)=>\\{(?=let \\w+=.{1,100}\\.frameName)').exec(source.slice(start, start + 3600));
@@ -74,9 +79,14 @@ export async function discoverPinSupport(archive) {
       if (result) portals.push({ ...result, resourcePath: path });
     }
   }
-  if (main.length !== 1 || portals.length !== 1) return null;
+  if (main.length !== 1) return null;
   try {
-    const portal = { ...portals[0], ...await discoverModuleDependencies(archive, portals[0]) };
+    const renderer = archive.entries.has('webview/index.html') ? await rendererAssets(archive) : null;
+    const candidates = renderer ? portals.filter(portal => renderer.allowed.has(portal.resourcePath)) : portals;
+    const direct = candidates.filter(portal => renderer?.direct.has(portal.resourcePath));
+    const selected = direct.length === 1 ? direct[0] : candidates.length === 1 ? candidates[0] : null;
+    if (!selected) return null;
+    const portal = { ...selected, ...await discoverModuleDependencies(archive, selected) };
     return { ...main[0], portal };
   } catch {
     return null;

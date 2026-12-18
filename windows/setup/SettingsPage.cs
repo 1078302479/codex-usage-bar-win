@@ -1,0 +1,125 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.WinForms;
+
+internal sealed partial class UsageBarSettings
+{
+    private async Task OpenSettingsPage(Control body)
+    {
+        var view = new WebView2 { Dock = DockStyle.Fill, Visible = false };
+        var originalPadding = Padding;
+        var originalSize = Size;
+        var originalScroll = AutoScrollMinSize;
+        var switches = new[] { shortQuota, weeklyQuota, resetTimes, resetCards, expandCards, autoCheck };
+        bool ready = false;
+        var loaded = new TaskCompletionSource<bool>();
+        Action fallback = () =>
+        {
+            if (IsDisposed || view.IsDisposed) return;
+            ready = false;
+            view.Dispose();
+            Padding = originalPadding;
+            AutoScroll = true;
+            AutoScrollMinSize = originalScroll;
+            Size = originalSize;
+            body.Visible = true;
+            body.Enabled = true;
+            loaded.TrySetResult(false);
+            saveStatus.Text = "新版设置页不可用，已切换到系统界面。";
+        };
+        Action<bool> sync = initial =>
+        {
+            if (!ready || IsDisposed || view.IsDisposed) return;
+            var data = new {
+                version = installed,
+                values = initial ? Array.ConvertAll(switches, item => item.Checked) : null,
+                status = saveStatus.Text, update = updateStatus.Text, compatibility = compatibilityStatus.Text,
+                canDownload = download.Enabled, canCheck = check.Enabled, canScan = recheckCompatibility.Enabled,
+                busy = saving || downloading
+            };
+            try { view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(data)); }
+            catch (InvalidOperationException) { fallback(); }
+            catch (System.Runtime.InteropServices.COMException) { fallback(); }
+        };
+        try
+        {
+            body.Enabled = false;
+            view.CreationProperties = new CoreWebView2CreationProperties {
+                UserDataFolder = Path.Combine(Application.StartupPath, ".local", "settings-webview")
+            };
+            Controls.Add(view);
+            var initialization = view.EnsureCoreWebView2Async();
+            if (await Task.WhenAny(initialization, Task.Delay(10000)) != initialization)
+            {
+                fallback();
+                return;
+            }
+            await initialization;
+            if (IsDisposed) return;
+            var core = view.CoreWebView2;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.NewWindowRequested += (s, e) => e.Handled = true;
+            core.NavigationStarting += (s, e) => e.Cancel = ready || e.Uri != "about:blank";
+            core.ProcessFailed += (s, e) => BeginInvoke(fallback);
+            core.NavigationCompleted += (s, e) => { if (!ready && !e.IsSuccess) BeginInvoke(fallback); };
+            core.WebMessageReceived += (s, e) =>
+            {
+                if (e.Source != "about:blank") return;
+                string command;
+                try { command = e.TryGetWebMessageAsString(); }
+                catch (ArgumentException) { return; }
+                // Leave the WebView callback before displaying modal Windows dialogs.
+                BeginInvoke(new Action(async () =>
+                {
+                    if (IsDisposed || view.IsDisposed) return;
+                    if (!ready && command == "ready")
+                    {
+                        body.Visible = false;
+                        body.Enabled = true;
+                        AutoScrollMinSize = Size.Empty;
+                        AutoScroll = false;
+                        Padding = Padding.Empty;
+                        var area = Screen.FromControl(this).WorkingArea;
+                        float scale = DeviceDpi / 96f;
+                        var target = SizeFromClientSize(new Size((int)(1120 * scale), (int)(760 * scale)));
+                        Size = new Size(Math.Min(area.Width, target.Width), Math.Min(area.Height, target.Height));
+                        Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+                        view.Visible = true;
+                        ready = true;
+                        sync(true);
+                        loaded.TrySetResult(true);
+                        return;
+                    }
+                    if (!ready || saving || downloading) return;
+                    if (command == "scan" && recheckCompatibility.Enabled) await RefreshCompatibility();
+                    else if (command == "check" && check.Enabled) await CheckUpdate();
+                    else if (command == "download" && download.Enabled) await DownloadUpdate();
+                    else if (command == "restart") await Restart();
+                    else if (command != null && System.Text.RegularExpressions.Regex.IsMatch(command, @"^save:[01]{6}\z"))
+                    {
+                        for (int i = 0; i < switches.Length; i++) switches[i].Checked = command[5 + i] == '1';
+                        await Save();
+                    }
+                    sync(false);
+                }));
+            };
+            foreach (var label in new[] { updateStatus, compatibilityStatus, saveStatus })
+                label.TextChanged += (s, e) => sync(false);
+            foreach (var button in new[] { save, download, check, recheckCompatibility })
+                button.EnabledChanged += (s, e) => sync(false);
+            using (var stream = typeof(UsageBarSettings).Assembly.GetManifestResourceStream("Settings.html"))
+            using (var reader = new StreamReader(stream)) core.NavigateToString(reader.ReadToEnd());
+            await Task.WhenAny(loaded.Task, Task.Delay(5000));
+            if (!ready) fallback();
+        }
+        catch (Exception) { fallback(); }
+        finally { if (!IsDisposed) body.Enabled = true; }
+    }
+}

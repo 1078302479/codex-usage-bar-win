@@ -6,6 +6,7 @@ import { discoverModuleDependencies } from './module-dependencies.mjs';
 import { PIN_FRAME } from './pin-adapter.mjs';
 
 export const AUTO_ADAPTER = 'windows-sidebar-structural-v1';
+const railExports = ['AmbientUsageRailMenu', 'AmbientUsageSidebarMenu'];
 
 function walk(node, visit) {
   if (!node || typeof node.type !== 'string') return;
@@ -63,7 +64,7 @@ export function analyzeRenderer(source) {
     ownNodes(module, node => {
       if (node.type !== 'ObjectExpression') return;
       for (const property of node.properties) {
-        if (propertyName(property.key) === 'AmbientUsageRailMenu'
+        if (railExports.includes(propertyName(property.key))
             && property.value?.type === 'ArrowFunctionExpression'
             && property.value.body.type === 'Identifier') exported.push(property.value.body.name);
       }
@@ -83,6 +84,7 @@ export function analyzeRenderer(source) {
   const { module, fn } = candidates[0];
   if (fn.async || fn.generator) throw new Error('Asynchronous rail component is unsupported');
   const react = [], jsx = [], tooltips = [], menus = [], returns = [], usage = [], navigation = [], intl = [];
+  const footer = [], adaptiveSides = new Set();
   const properties = new Set();
   walk(fn, node => {
     const name = memberName(node);
@@ -94,8 +96,14 @@ export function analyzeRenderer(source) {
         && node.init?.type === 'Identifier' && node.init.name === fn.params[0]?.name) {
       for (const property of node.id.properties) {
         if (propertyName(property.key) === 'usage' && property.value?.type === 'Identifier') usage.push(property.value.name);
+        if (propertyName(property.key) === 'footer' && property.value?.type === 'Identifier') footer.push(property.value.name);
       }
     }
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
+        && node.init?.type === 'ConditionalExpression' && node.init.consequent.value === 'top'
+        && node.init.alternate.value === 'right') adaptiveSides.add(node.id.name);
+  });
+  ownNodes(fn, node => {
     if (node.type !== 'CallExpression') return;
     const callee = calleeOf(node);
     if (callee?.object?.type !== 'Identifier') return;
@@ -113,12 +121,13 @@ export function analyzeRenderer(source) {
     if (manage?.value?.type === 'Identifier') navigation.push(manage.value.name);
     if (component?.type !== 'MemberExpression') return;
     const side = props.properties.find(property => propertyName(property.key) === 'side');
-    if (keys.includes('content') && keys.includes('children') && side?.value?.value === 'right') {
+    const railSide = side?.value?.value === 'right' || (footer.length === 1 && adaptiveSides.has(side?.value?.name));
+    if (keys.includes('content') && keys.includes('children') && railSide) {
       tooltips.push(source.slice(component.start, component.end));
     }
     const width = props.properties.find(property => propertyName(property.key) === 'contentWidth');
     const size = props.properties.find(property => propertyName(property.key) === 'size');
-    if (keys.includes('triggerButton') && keys.includes('children') && side?.value?.value === 'right'
+    if (keys.includes('triggerButton') && keys.includes('children') && railSide
         && width?.value?.value === 'menuReadout' && size?.value?.value === 'compact') {
       menus.push(source.slice(component.start, component.end));
     }
@@ -133,7 +142,8 @@ export function analyzeRenderer(source) {
     tooltip: unique(tooltips, 'native tooltip'), menu: unique(menus, 'native quota menu'),
     usage: unique(usage, 'native usage binding'), require: module.params[2]?.name,
     manageUsage: navigation.length ? unique(navigation, 'native usage navigation') : null,
-    intl: intl.length ? unique(intl, 'native locale formatter') : null };
+    intl: intl.length ? unique(intl, 'native locale formatter') : null,
+    footer: footer.length ? unique(footer, 'native footer binding') : null };
   if (!result.require) throw new Error('Renderer chunk loader unavailable');
   const moduleBindings = new Set(module.params.filter(param => param.type === 'Identifier').map(param => param.name));
   for (const statement of module.body.body) {
@@ -168,7 +178,8 @@ export function transformAuto(source, analysis = analyzeRenderer(source), resetC
   const title = analysis.intl ? `${analysis.intl}.formatMessage({id:"settings.usage.resets.title",defaultMessage:"Usage limit resets"})` : 'null';
   const navigation = analysis.manageUsage ? `,onManageUsage:${analysis.manageUsage},resetHeading:${title}` : '';
   // Evaluate the original return first. It initializes the memoized settings callback.
-  const replacement = `(__usagebarOriginal=>${analysis.jsx}.jsxs("div",{"data-usagebar-wrapper":"1",style:{display:"flex",flexDirection:"column",alignItems:"center",gap:6,flexShrink:0},children:[${analysis.jsx}.jsx((${binding}??=${createBinding}()),{usage:${analysis.usage}${navigation}}),__usagebarOriginal]}))((${originalReturn}))`;
+  const nativeFooter = analysis.footer ? `${analysis.footer}?__usagebarOriginal:` : '';
+  const replacement = `(__usagebarOriginal=>${nativeFooter}${analysis.jsx}.jsxs("div",{"data-usagebar-wrapper":"1",style:{display:"flex",flexDirection:"column",alignItems:"center",gap:6,flexShrink:0},children:[${analysis.jsx}.jsx((${binding}??=${createBinding}()),{usage:${analysis.usage}${navigation}}),__usagebarOriginal]}))((${originalReturn}))`;
   const modified = source.slice(0, analysis.returnStart) + replacement + source.slice(analysis.returnEnd);
   // Resolve native imports at module scope, where a minified component's local
   // variables cannot shadow the Rspack require function or its dependencies.
@@ -195,7 +206,7 @@ export async function discoverAdapter(archive) {
       const hook = discoverResetCreditsHook(source);
       if (hook) resetHooks.push({ ...hook, resourcePath: path, sourceSha256: sha256(Buffer.from(source)) });
     }
-    if (!source.includes('AmbientUsageRailMenu')) continue;
+    if (!railExports.some(name => source.includes(name))) continue;
     // Ambiguous or changed modules fail closed, with their path in the report.
     let analysis;
     try { analysis = analyzeRenderer(source); }

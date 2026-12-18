@@ -39,7 +39,8 @@ export function createResetCreditView(React, jsx, model) {
     const data = model(response, summaryCount, now);
     const useButton = () => h('button', { key: 'use', type: 'button', onClick: onUseReset,
       'aria-label': '使用重置卡，打开使用限额重置设置',
-      className: 'shrink-0 rounded-lg bg-surface-secondary px-2 py-1 text-xs font-medium text-default', children: '使用' });
+      className: 'shrink-0 rounded-lg border border-default px-2 py-1 text-xs font-medium',
+      style: { color: 'light-dark(#325fed,#8aaaff)', background: 'var(--color-surface-primary, Canvas)' }, children: '使用' });
     const formatDate = time => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai',
       year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(time);
     const countdown = time => {
@@ -56,36 +57,39 @@ export function createResetCreditView(React, jsx, model) {
         : data.count === 0 ? '当前没有可用重置卡'
           : data.cards.length === 0 ? '尚无可用的到期明细' : null;
     return h('section', { className: 'border-t border-default pt-4', 'aria-label': '重置卡', children: [
-      h('div', { key: 'header', className: 'mb-3 flex items-center justify-between gap-3 font-medium', children: [
-        h('span', { key: 'title', children: '重置卡' }),
-        h('div', { key: 'count', className: 'flex items-center gap-2 tabular-nums', children: [
-          data.count === null ? '数量待确认' : `可用 ${data.count} 张`,
-          onUseReset && data.count > 0 && (!expanded || data.cards.length === 0) ? useButton() : null,
-        ] }),
+      h('div', { key: 'header', className: 'flex items-center gap-2 font-medium', children: [
+        h(data.cards.length ? 'button' : 'div', { key: 'summary', style: { display: 'flex', alignItems: 'center', gap: 8,
+          flex: 1, flexWrap: 'wrap', fontWeight: 600, textAlign: 'left' },
+          ...(data.cards.length ? { type: 'button', 'aria-expanded': expanded, onClick: () => setExpanded(!expanded) } : {}),
+          children: [
+            h('svg', { key: 'icon', width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7,
+              children: h('path', { d: 'M3 5h18v5a2 2 0 000 4v5H3v-5a2 2 0 000-4zM15 8v1m0 3v1m0 3v1' }) }),
+            data.count === null ? '重置卡 · 数量待确认' : `重置卡 · ${data.count} 张`,
+            !loading && !failed && data.count !== 0 ? h('span', { key: 'expiry', className: 'text-xs text-secondary',
+              style: data.expiring ? { color: 'light-dark(#aa5a09,#ffc777)', background: 'light-dark(#fff3dd,#49351e)', padding: '3px 7px', borderRadius: 6 } : undefined,
+              children: data.complete ? `3天内到期 ${data.expiring} 张` : data.expiring ? `3天内已知 ${data.expiring} 张到期` : '到期数量待确认' }) : null,
+            data.cards.length ? h('span', { key: 'arrow', style: { marginLeft: 'auto' }, children: expanded ? '⌃' : '⌄' }) : null,
+          ] }),
+        onUseReset && data.count > 0 && (!expanded || !data.cards.length) ? useButton() : null,
       ] }),
       status ? h('p', { key: 'status', className: 'mb-3 text-xs text-secondary', role: failed ? 'status' : undefined, children: status }) : null,
       failed && onRetry ? h('button', { key: 'retry', type: 'button', className: 'mb-3 text-xs text-secondary hover:text-default',
         onClick: onRetry, children: '重试' }) : null,
-      !loading && !failed && data.count !== 0 ? h('div', { key: 'expiring', className: 'mb-3 flex items-center justify-between gap-3 text-xs text-secondary', children: [
-        h('span', { key: 'label', children: '未来 72 小时内' }),
-        h('span', { key: 'value', className: data.expiring > 0 ? 'text-warning' : 'text-secondary', children:
-          data.complete ? `3天内到期 ${data.expiring} 张` : data.expiring > 0 ? `已知 ${data.expiring} 张到期` : '到期数量待确认' }),
-      ] }) : null,
-      data.earliest !== null ? h('div', { key: 'earliest', className: 'mb-3 rounded-lg border border-default bg-surface-secondary p-3', children: [
+      !expanded && data.earliest !== null ? h('div', { key: 'earliest', className: 'mt-2 rounded-lg border border-default bg-surface-secondary p-3', children: [
         h('div', { key: 'countdown', className: `mb-1 font-medium tabular-nums${data.earliest - now <= 86400000 ? ' text-warning' : ''}`, children: countdown(data.earliest) }),
         h('div', { key: 'date', className: 'text-xs text-secondary', children: `${formatDate(data.earliest)} 到期（北京时间）` }),
       ] }) : null,
-      data.cards.length > 0 ? h('button', { key: 'toggle', type: 'button', className: 'mb-2 text-xs text-secondary hover:text-default',
-        'aria-expanded': expanded, onClick: () => setExpanded(!expanded), children: expanded ? '卡片明细 ▴' : '卡片明细 ▾' }) : null,
-      expanded && data.cards.length > 0 ? h('div', { key: 'cards', className: 'rounded-lg border border-default', style: { maxHeight: 220, overflowY: 'auto' }, children:
-        data.cards.map((card, index) => h('div', { key: card.id, className: `px-3 py-2${index > 0 ? ' border-t border-default' : ''}`, children: [
-          h('div', { key: 'title', className: 'mb-1 flex items-center justify-between gap-2 text-xs font-medium',
-            children: [card.title || `重置卡 ${index + 1}`, onUseReset ? useButton() : null] }),
-          h('div', { key: 'expiry', className: 'flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-secondary tabular-nums', children: [
-            h('span', { key: 'date', style: { whiteSpace: 'nowrap' }, children: card.expiresAt === null ? '到期时间未返回' : formatDate(card.expiresAt) }),
-            h('span', { key: 'remaining', style: { whiteSpace: 'nowrap' }, children: card.expiresAt === null ? '待确认' : countdown(card.expiresAt) }),
-          ] }),
-        ] })) }) : null,
+      expanded && data.cards.length ? h('div', { key: 'cards', style: { maxHeight: 220, overflowY: 'auto' }, children:
+        data.cards.map((card, index) => h('div', { key: card.id, className: 'bg-surface-secondary flex items-center gap-2',
+          style: { borderRadius: 11, marginTop: 10, padding: '11px 12px' }, children: [
+            h('div', { key: 'info', style: { flex: 1, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+              h('div', { key: 'title', style: { fontWeight: 550, fontSize: 13 }, children: card.title || `重置卡 ${index + 1}` }),
+              h('div', { key: 'expiry', className: 'text-xs text-secondary tabular-nums',
+                style: { marginTop: 3 }, children: card.expiresAt === null ? '到期时间未返回'
+                  : formatDate(card.expiresAt) + ' · ' + countdown(card.expiresAt) }),
+            ] }),
+            onUseReset ? useButton() : null,
+          ] })) }) : null,
       data.detailsReturned && data.count !== null && data.count > data.cards.length ? h('p', {
         key: 'partial', className: 'mt-2 text-xs text-secondary', children: '部分卡片明细未返回，以上仅统计已知到期时间' }) : null,
     ] });

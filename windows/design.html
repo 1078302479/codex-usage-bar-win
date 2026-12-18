@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Codex UsageBar · 交互设计稿</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#eff2f6;--paper:#fff;--ink:#182333;--sub:#667383;--line:#e5e9ef;--soft:#f5f7fa;--blue:#325fed;--mint:#06967e;--tint:#edf3ff;--warn:#aa5a09;--warm:#fff3dd}
+.dark{color-scheme:dark;--bg:#101419;--paper:#1b212b;--ink:#eef3fc;--sub:#abb7c9;--line:#333d4c;--soft:#252e3b;--blue:#8aaaff;--mint:#49d8bc;--tint:#263758;--warn:#ffc777;--warm:#49351e}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;display:grid;place-items:center;min-height:100vh;padding:4vh 3vw}
+main{width:min(1120px,94vw);background:var(--paper);border-radius:24px;overflow:hidden;box-shadow:0 16px 60px #243e6212,0 0 0 1px #71839e1a}
+header,footer,.row,nav,label,.tools,.heading,button,.mark,.actions{display:flex;align-items:center;gap:10px}
+header,footer,.row,.heading{justify-content:space-between}
+header{padding:20px 32px;border-bottom:1px solid var(--line)}
+.mark{font-size:18px;letter-spacing:-.45px;font-weight:650}
+.logo{display:flex;align-items:end;gap:3px;background:linear-gradient(145deg,#608fff,#204ee6);padding:8px;border-radius:11px;width:36px;height:36px;box-shadow:inset 0 1px 3px #fff6}
+.logo i{width:5px;background:white;border-radius:4px;height:55%}.logo i:nth-child(2){height:100%}.logo i:last-child{height:75%}
+small,.sub,footer{color:var(--sub);font-size:13px;font-weight:400;letter-spacing:0}
+.mark small{border-left:1px solid var(--line);padding-left:18px;margin-left:8px}
+button{border:0;background:none;padding:8px 12px;justify-content:center;cursor:pointer;font:inherit;color:inherit;border-radius:9px;transition:background .15s,transform .15s;gap:7px;white-space:nowrap}
+button:hover{background:var(--soft)}button:active{transform:scale(.96)}button:disabled,label:has(:disabled){opacity:.45;cursor:default}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex:none}
+.primary{background:#315fee;color:white;padding:10px 21px;font-weight:550}.primary:hover{background:#244fd4}
+.outline{border:1px solid var(--line)}.icon{padding:7px}.tools{gap:16px}
+.grid{display:grid;grid-template-columns:46% 54%}
+section{padding:32px 36px 26px;display:flex;flex-direction:column;min-width:0}
+h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:-.6px}h2{font-size:16px}h3{font-size:14px}p{color:var(--sub);margin-top:4px}
+nav{margin:22px 0 24px;padding:4px;border-radius:12px;background:var(--soft);gap:3px}
+nav button{flex:1;font-size:13px;color:var(--sub);padding:9px 4px}
+nav button[aria-pressed=true]{background:var(--paper);color:var(--blue);font-weight:600;box-shadow:0 1px 5px #142a511a}
+label{cursor:pointer;padding:15px 0;gap:14px}
+label+label,.item{border-top:1px solid var(--line)}
+label b{font-weight:550;font-size:15px}label small{display:block;margin-top:3px}
+.badge{display:grid;place-items:center;color:var(--sub);background:var(--soft);width:36px;height:36px;border-radius:11px;flex:none}
+input{appearance:none;cursor:inherit;width:38px;height:22px;padding:3px;border-radius:20px;margin:0 0 0 auto;background:#a7b0bf;transition:.2s;flex:none}
+input:checked{background:#3567f4}input:before{content:'';display:block;background:white;width:16px;height:16px;border-radius:50%;box-shadow:0 1px 3px #1233;transition:.2s}
+input:checked:before{transform:translateX(16px)}
+.child{padding:5px 0 14px 50px;border:0;color:var(--sub)}.child b{font-size:13px}
+.actions{flex-wrap:wrap;margin-top:auto;padding-top:22px;border-top:1px solid var(--line);justify-content:space-between}
+.actions>button:first-child{color:var(--sub);padding-left:4px}
+article{position:relative;margin:16px 16px 16px 0;border-radius:18px;overflow:hidden;min-height:606px;background:#aed5ff;isolation:isolate;display:flex;align-items:center;justify-content:center;padding:78px 16px 58px 64px}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.dark canvas{filter:brightness(.46) saturate(.85)}
+.heading{position:absolute;inset:19px 20px auto;color:#183355;font-size:13px;font-weight:600}
+.heading span{display:flex;align-items:center;gap:7px}.heading span:before{content:'';width:7px;height:7px;border-radius:50%;background:#168877}
+.dark .heading{color:white}
+.switch{display:flex;background:#ffffff66;padding:3px;border-radius:10px;color:#374863;font-weight:500}
+.switch button{font-size:12px;padding:6px 12px}.switch button:hover{background:#ffffff55}
+.switch [aria-pressed=true]{background:white!important;box-shadow:0 1px 4px #1530541a;color:#182f51}
+#rail{position:absolute;left:0;bottom:15%;background:var(--paper);border-radius:0 14px 14px 0;flex-direction:column;gap:11px;padding:14px 9px;box-shadow:0 4px 16px #14294422}
+#rail small{display:block;font-size:11px}#rail strong{font-size:13px}
+#popup{width:min(350px,100%);border-radius:19px;background:var(--paper);box-shadow:0 22px 50px #112f5a30,0 2px 8px #1d34541a;padding:17px 21px 20px;position:relative}
+#top{margin-right:-5px}.pinned #top{cursor:move;touch-action:none;user-select:none}.pinned #pin{background:var(--tint);color:var(--blue)}.pinned #pin svg{fill:currentColor}
+.meter{margin-top:17px}.meter b{font-weight:550}.meter strong{font-size:23px;line-height:1.2;letter-spacing:-.7px}
+.meter b:before{content:'';display:inline-block;width:8px;height:8px;border-radius:3px;background:var(--c);margin-right:8px;vertical-align:2px}
+.bar{height:10px;background:var(--line);margin:8px 0;border-radius:3px;mask:repeating-linear-gradient(90deg,black 0 calc(4% - 2px),transparent calc(4% - 2px) 4%)}
+.bar i{display:block;background:var(--c);height:100%}
+#popup small,.meter .row:last-child{font-size:12px;color:var(--sub)}
+#cards{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+#expand{width:100%;padding:0;justify-content:start;font-weight:600}#expand svg:last-child{margin-left:auto;width:15px}
+em{font-style:normal;font-size:12px;color:var(--warn);background:var(--warm);padding:3px 7px;border-radius:6px;font-weight:500}
+.ticket{display:flex;align-items:center;gap:10px;margin-top:10px;background:var(--soft);padding:11px 12px;border-radius:11px}
+.ticket small{display:block;margin-top:2px}.ticket b{font-size:13px;font-weight:550}
+.ticket button{margin-left:auto;background:var(--paper);color:var(--blue);font-size:12px;border:1px solid var(--line);padding:5px 10px}.ticket button:hover{background:var(--tint)}
+.hint{position:absolute;bottom:19px;color:white;font-size:12px;text-shadow:0 1px 4px #183456;left:0;right:0;text-align:center}
+footer{border-top:1px solid var(--line);padding:13px 32px;font-size:12px}
+.item{padding:18px 0}.panel{margin:12px 0 22px;padding:18px;background:var(--soft);border-radius:14px}.panel button{margin-top:16px}
+dialog{background:var(--paper);color:var(--ink);padding:26px;border:none;border-radius:18px;width:min(385px,92%);box-shadow:0 18px 64px #10284333}
+dialog::backdrop{background:#101b303e;backdrop-filter:blur(4px)}dialog p{margin:12px 0 24px;line-height:1.8}dialog .row{justify-content:end}
+[hidden]{display:none!important}
+@media(max-width:960px){section{padding:26px 20px}.grid{grid-template-columns:45% 55%}article{padding-left:58px}nav svg{display:none}}
+@media(max-width:800px){.grid{display:flex;flex-direction:column}article{margin:8px;min-height:540px;padding:70px 10px 52px 54px}header,footer{padding:14px 16px}.mark small,.tools small{display:none}body{padding:10px 0}main{width:min(540px,98vw)}#popup{padding:14px}.heading{inset:16px 12px auto}.switch button{padding:6px 8px}footer{flex-wrap:wrap}.ticket{padding:10px 7px;gap:4px}#rail{padding:10px 6px}section{padding:20px 16px}nav{margin:14px 0 6px}}
+.native{padding:0;display:block;background:var(--paper)}
+.native main{width:100%;border-radius:0;box-shadow:none;margin:auto}
+.native #result,.native #version{white-space:pre-line;overflow-wrap:anywhere}
+.native #result{line-height:2;font-weight:500;font-size:14px}
+.native #download{display:inline-flex;margin-left:8px}
+.native #download[hidden]{display:none}
+</style>
+<main>
+<header><div class="mark"><span class="logo"><i></i><i></i><i></i></span>Codex UsageBar <small>Windows 版</small></div>
+<div class="tools"><small>交互设计稿 · 示例数据</small><button class="icon" id="theme" title="切换深浅色"></button></div></header>
+<div class="grid">
+<section>
+<h1>偏好设置</h1><p>自定义 Codex 侧栏和额度弹框。</p>
+<nav></nav>
+<div id="display"></div>
+<div id="updates" hidden>
+<div class="panel"><h2>Codex UsageBar</h2><p>当前版本 v0.1.10 · Windows x64</p><p id="version" role="status"></p><button class="primary" id="check">检查更新</button></div>
+</div>
+<div id="compat" hidden>
+<div class="panel"><h2 id="result" role="status">当前版本兼容</h2><p>Microsoft Store · Codex x64</p><button class="outline" id="scan">重新检测</button></div>
+<div id="report"></div>
+</div>
+<div class="actions"><button id="reset">恢复默认</button><div class="row"><button id="restart" hidden>重启 Codex</button><button class="primary" id="save">保存设置</button></div></div>
+</section>
+<article>
+<canvas width="1200" height="1300"></canvas>
+<div class="heading"><span>实时预览</span><div class="switch"><button id="normal">额度弹框</button><button id="fixed">置顶小窗</button></div></div>
+<button id="rail" title="查看额度"></button>
+<div id="popup">
+<div id="top" class="row"><h2>剩余额度</h2><div class="row"><small id="zone">北京时间</small><button class="icon" id="pin"></button></div></div>
+<div id="meters"></div>
+<div id="cards"><button id="expand"></button><div id="tickets"></div></div>
+</div>
+<div class="hint"></div>
+</article>
+</div>
+<footer><span role="status" id="status">设置仅保存在本次预览中</span><span>Codex UsageBar　v0.1.10</span></footer>
+</main>
+<dialog><h2></h2><p></p><div class="row"><button id="cancel"></button><button class="primary" id="confirm"></button></div></dialog>
+<script>
+const $=s=>document.querySelector(s)
+const paths={
+ moon:'M21 13A9 9 0 0111 3a9 9 0 1010 10Z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 11-10 0 5 5 0 0110 0',
+ layout:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M9 3v18',
+ refresh:'M20 4v6h-6M4 20v-6h6M20 10a8 8 0 00-15-2m-1 6a8 8 0 0015 2',
+ shield:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8.5 12l2.5 2.5 5-5',
+ clock:'M21 12a9 9 0 11-18 0 9 9 0 0118 0M12 7v5l3 2',
+ week:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M7 15h3',
+ timer:'M20 14a8 8 0 11-16 0 8 8 0 0116 0M10 2h4m-2 4V2m0 12 3-3m3-3 2-2',
+ card:'M3 5h18v5a2 2 0 000 4v5H3v-5a2 2 0 000-4zM15 8v1m0 3v1m0 3v.2',
+ pin:'M7 3h10l-1 2v5l3 4v1H5v-1l3-4V5zM12 15v7',up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6'
+}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+$('#theme').innerHTML=icon('moon')
+$('#theme').onclick=()=>$('#theme').innerHTML=icon(document.body.classList.toggle('dark')?'sun':'moon')
+const pages=['display','updates','compat']
+;['侧栏显示','软件更新','兼容性'].forEach((name,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML=icon(['layout','refresh','shield'][i])+name
+ $('nav').append(b)
+ b.onclick=()=>pages.forEach((id,j)=>{
+   $('#'+id).hidden=i!==j
+   $('nav').children[j].setAttribute('aria-pressed',i===j)
+ })
+})
+$('nav button').click()
+const options=[
+ ['clock','5 小时额度','显示短周期剩余百分比'],
+ ['week','每周额度','显示本周剩余百分比'],
+ ['timer','重置时间与倒计时','按北京时间显示下次重置时间'],
+ ['card','重置卡','显示可用数量和到期提醒'],
+ ['','默认展开卡片明细',''],
+ ['refresh','自动检查更新','启动时检查 Windows 版更新']
+]
+const inputs=options.map(([symbol,title,desc],i)=>{
+ const label=document.createElement('label')
+ if(!symbol)label.className='child'
+ label.innerHTML=(symbol?'<span class="badge">'+icon(symbol)+'</span>':'')+'<span><b>'+title+'</b><small>'+desc+'</small></span><input type="checkbox" role="switch" checked>'
+ $(i===5?'#updates':'#display').append(label)
+ label.onchange=()=>{expanded=inputs[4].checked;render();statusText('预览已更新，设置尚未保存')}
+ return label.querySelector('input')
+})
+const values=()=>inputs.map(i=>i.checked)
+let saved=values(),applied=saved,pinned=false,expanded=true,closed=false
+const statusText=t=>$('#status').textContent=t
+const pop=$('#popup'),rail=$('#rail'),stage=$('article')
+const now=Date.now()
+function time(minutes){
+ const d=new Date(now+(minutes+480)*60000)
+ const pad=n=>String(n).padStart(2,'0')
+ return pad(d.getUTCMonth()+1)+'/'+pad(d.getUTCDate())+' '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())
+}
+function render(){
+ const [short,week,times,cards]=values(),quota=short||week
+ inputs[2].disabled=!quota
+ inputs[4].disabled=!cards
+ if(!quota){pinned=false;pop.style.transform=""}
+ $('#fixed').disabled=!quota
+ $('#normal').setAttribute('aria-pressed',!pinned)
+ $('#fixed').setAttribute('aria-pressed',pinned)
+ pop.classList.toggle('pinned',pinned)
+ pop.hidden=closed||(!quota&&!cards)
+ $('#pin').hidden=!quota
+ $('#pin').innerHTML=icon('pin')
+ $('#pin').title=pinned?'取消置顶并关闭':'置顶额度弹框'
+ $('#zone').hidden=!(quota&&times||cards&&!pinned)
+ $('#top h2').textContent=quota?'剩余额度':'额度重置'
+ rail.hidden=!quota&&!cards
+ rail.innerHTML=''
+ $('#meters').innerHTML=''
+ ;[[short,'5 小时','5h',77,'mint',160,'2 小时 40 分'],[week,'每周','周',48,'blue',6300,'4 天 9 小时']].forEach(([on,name,abbr,value,color,minutes,left])=>{
+  if(!on)return
+  rail.innerHTML+='<strong style="color:var(--'+color+')"><small>'+abbr+'</small>'+value+'%</strong>'
+  $('#meters').innerHTML+='<div class="meter" style="--c:var(--'+color+')"><div class="row"><b>'+name+'额度</b><strong>'+value+'%</strong></div><div class="bar"><i style="width:'+value+'%"></i></div>'+(times?'<div class="row"><span>'+time(minutes)+' 重置</span><span>还剩 '+left+'</span></div>':'')+'</div>'
+ })
+ if(!quota&&cards)rail.innerHTML=icon('card')+'2 张'
+ $('#cards').hidden=pinned||!cards
+ $('#expand').innerHTML=icon('card')+'重置卡 · 2 张 <em>1 张即将到期</em>'+icon(expanded?'up':'down')
+ $('#expand').setAttribute('aria-expanded',expanded)
+ $('#tickets').hidden=!expanded
+ $('.hint').textContent=rail.hidden?'开启额度或重置卡即可预览':pinned?'拖动标题栏移动小窗 · 点击图钉取消置顶':closed?'悬停或点击左侧额度，重新打开弹框':'点击图钉置顶 · 按 Esc 收起弹框'
+ if(pinned)move(x,y)
+}
+function show(pin,hide=false){
+ pinned=pin;closed=hide;expanded=inputs[4].checked
+ pop.style.transform='';x=y=0;render()
+}
+let x=0,y=0,drag
+function move(a,b){
+ const limit=(v,max)=>Math.max(-max,Math.min(v,max))
+ x=limit(a,Math.max(0,(stage.clientWidth-pop.offsetWidth)/2-28))
+ y=limit(b,Math.max(0,(stage.clientHeight-pop.offsetHeight)/2-76))
+ pop.style.transform='translate('+x+'px,'+y+'px)'
+}
+$('#top').onpointerdown=e=>{
+ if(!pinned||e.target.closest('button'))return
+ drag=[e.clientX-x,e.clientY-y]
+ e.currentTarget.setPointerCapture(e.pointerId)
+}
+$('#top').onpointermove=e=>{if(drag)move(e.clientX-drag[0],e.clientY-drag[1])}
+$('#top').onlostpointercapture=()=>drag=null
+window.onresize=()=>{if(pinned)move(x,y)}
+$('#normal').onclick=()=>show(false)
+$('#fixed').onclick=()=>show(true)
+$('#pin').onclick=()=>show(!pinned,pinned)
+rail.onclick=()=>show(false)
+rail.onmouseenter=()=>{if(closed)show(false)}
+$('#expand').onclick=()=>{expanded=!expanded;render()}
+window.onkeydown=e=>{if(e.key==='Escape'&&!$('dialog').open&&!pinned)show(false,true)}
+function modal(title,body,no,yes,action){
+ const box=$('dialog')
+ $('dialog h2').textContent=title
+ $('dialog p').textContent=body
+ $('#cancel').textContent=no
+ $('#cancel').onclick=()=>box.close()
+ $('#confirm').textContent=yes
+ $('#confirm').onclick=()=>{box.close();action()}
+ box.showModal()
+}
+;[3600,7560].forEach((minutes,i)=>{
+ const ticket=document.createElement('div')
+ ticket.className='ticket'
+ ticket.innerHTML='<div><b>完全重置 · 每周 + 5 小时</b><small>'+time(minutes)+' 到期 · 剩 '+(i?'5 天 6 小时':'2 天 12 小时')+'</small></div><button>使用</button>'
+ ticket.querySelector('button').onclick=()=>modal('使用限额重置','这张卡将于 '+time(minutes)+' 到期。正式版会打开 Codex 设置，由你确认是否重置两项额度。','取消','模拟前往',()=>statusText('已模拟定位到「使用限额重置」，未消耗卡片'))
+ $('#tickets').append(ticket)
+})
+$('#reset').onclick=()=>{
+ inputs.forEach(i=>i.checked=true)
+ show(false);statusText('已恢复默认选项，保存后生效')
+}
+const host=window.chrome?.webview
+if(host){
+ document.body.classList.add('native')
+ $('.tools small').textContent='右侧为示例数据'
+ $('#restart').hidden=false
+ $('#report').hidden=true
+ $('#result').textContent='正在检测本机 Codex…'
+ $('#result').setAttribute('role','status')
+ $('#check').insertAdjacentHTML('afterend','<button id="download" class="primary" hidden>下载安装</button>')
+ for(const b of document.querySelectorAll('.ticket button')){
+  b.onclick=()=>modal('重置卡预览','此处为示例。请在 Codex 侧栏额度弹框中点击「使用」，前往使用限额重置。','关闭','知道了',()=>{})
+ }
+ for(const id of ['restart','scan','check','download']){
+  $('#'+id).onclick=()=>host.postMessage(id)
+ }
+ $('#save').onclick=()=>host.postMessage('save:'+values().map(Number).join(''))
+ let previousStatus
+ host.addEventListener('message',({data})=>{
+  if(data.values){
+   inputs.forEach((input,i)=>input.checked=data.values[i])
+   show(false)
+   $('footer span:last-child').textContent='Codex UsageBar　v'+data.version
+   $('#updates p').textContent='当前版本 v'+data.version+' · Windows x64'
+  }
+  if(previousStatus!==data.status||data.busy)statusText(data.status)
+  previousStatus=data.status
+  $('#version').textContent=data.update
+  $('#result').textContent=data.compatibility
+  $('#check').disabled=data.busy||!data.canCheck
+  $('#download').hidden=!data.canDownload
+  $('#download').disabled=data.busy
+  $('#scan').disabled=data.busy||!data.canScan
+  for(const id of ['restart','save','reset'])$('#'+id).disabled=data.busy
+  for(const input of inputs)input.disabled=data.busy
+  if(!data.busy)render()
+ })
+ host.postMessage('ready')
+}else{
+$('#restart').onclick=()=>modal('重启 Codex？','显示设置已保存。重启会暂时关闭客户端，请先保存工作。设计稿只模拟重启过程。','稍后重启','立即重启',()=>{
+ applied=saved
+ $('#restart').hidden=true
+ statusText('模拟重启完成，已应用保存的显示设置')
+})
+$('#save').onclick=()=>{
+ saved=values()
+ $('#restart').hidden=saved.slice(0,5).every((v,i)=>v===applied[i])
+ statusText($('#restart').hidden?'已保存到本次预览':'设置已保存，等待重启 Codex')
+ if(!$('#restart').hidden)$('#restart').click()
+}
+$('#scan').onclick=()=>{
+ $('#scan').disabled=true
+ $('#report').hidden=true
+ $('#result').textContent='正在检测本机 Codex…'
+ setTimeout(()=>{
+  $('#result').textContent='当前版本兼容'
+  $('#scan').disabled=false
+  $('#report').hidden=false
+ },900)
+}
+$('#report').innerHTML=['侧栏额度','重置卡明细','置顶窗口'].map(n=>'<div class="row item">'+n+'<span style="color:var(--mint)">✓ 支持</span></div>').join('')
+let available=false
+$('#check').onclick=()=>{
+ if(available)return modal('下载并安装更新？','正式版会校验安装包并打开安装向导。请先保存工作并退出 Codex UsageBar。','取消','模拟安装',()=>{
+  $('#version').textContent='已模拟打开安装向导，未下载文件'
+ })
+ $('#check').disabled=true
+ $('#version').textContent='检查中…'
+ setTimeout(()=>{
+  available=true
+  $('#check').disabled=false
+  $('#version').textContent='发现新版本 v0.1.11（示例）'
+  $('#check').textContent='下载安装'
+ },900)
+}
+}
+render()
+console.assert($(".meter") && $("#tickets").children.length===2 && !pop.hidden,"初始额度预览加载失败")
+
+// Draw the preview wallpaper locally so the file also works offline.
+const ctx=$('canvas').getContext('2d')
+let seed=86
+function random(){seed=seed*16807%2147483647;return seed/2147483647}
+const sky=ctx.createLinearGradient(0,0,0,1300)
+;['#9cc7fb','#cae5ff','#fff1d9','#91bde5','#224274'].forEach((c,i)=>sky.addColorStop(i/4,c))
+ctx.fillStyle=sky;ctx.fillRect(0,0,1200,1300)
+const glow=ctx.createRadialGradient(154,373,32,154,373,240)
+glow.addColorStop(0,'#fff8e6');glow.addColorStop(.02,'#fff4d9ab');glow.addColorStop(1,'#ffefda00')
+ctx.fillStyle=glow;ctx.fillRect(0,0,1200,800)
+function ridge(level,slope,color,trees){
+ ctx.fillStyle=color
+ let noise=0
+ for(let i=0;i<1200;i++){
+  noise=noise*.993+(random()-.5)*6
+  const h=level+slope*(i/1200-.5)+Math.sin(i/137+level)*65+Math.cos(i/43+level)*13+noise
+  ctx.fillRect(i,h,1,1300-h)
+  if(trees&&random()<.19){
+   const height=trees*(.15+random()**3)
+   for(let j=0;j<height;j+=2){
+    const w=j*(.05+random()*.14)
+    ctx.fillRect(i-w,h-height+j,w*2+1,4)
+   }
+  }
+ }
+}
+ridge(485,-318,'#a4bfe2',0)
+ridge(625,350,'#829fd0',0)
+ridge(780,-365,'#577eb5',30)
+ridge(945,445,'#345991',85)
+ridge(1080,-295,'#1e4176',135)
+ridge(1270,250,'#132e58',190)
+</script>
+</html>

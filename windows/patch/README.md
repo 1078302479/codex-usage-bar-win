@@ -8,7 +8,7 @@
 
 ## 自动适配更新
 
-生成流程使用 Acorn 解析本机安装的 JavaScript 语法树，自动搜索导出的 `AmbientUsageRailMenu`，定位模块作用域中的 React、JSX、原生菜单与 `usage` 绑定。文件名、压缩变量名和应用版本号改变时，只要这些结构约束仍成立，就可以生成对应版本补丁。
+生成流程使用 Acorn 解析本机安装的 JavaScript 语法树，自动识别导出的 `AmbientUsageRailMenu` 或 `AmbientUsageSidebarMenu`，定位模块作用域中的 React、JSX、原生菜单与 `usage` 绑定。界面资源可以位于 `app.asar` 或独立的 `webview.asar`。文件名、压缩变量名和应用版本号改变时，只要这些结构约束仍成立，就可以生成对应版本补丁。
 
 新增依赖后，先在 `windows` 目录运行 `pnpm install --frozen-lockfile`。只读兼容性分析命令为：
 
@@ -24,7 +24,7 @@ node windows/patch/manage.mjs analyze '<原客户端app目录>'
 
 ## 当前结果
 
-已在客户端 `26.1103.31037` 的测试副本上验证侧栏位置、原生菜单和重置卡明细。组件读取官方按钮现有的 `usage` 属性，重置卡明细通过客户端自身的只读查询加载。测试副本安装方式见 [Windows 安装说明](../README.md)。
+已在客户端 `26.1103.31037` 的测试副本上验证侧栏位置、原生菜单和重置卡明细。当前也通过了官方 x64 客户端 `26.1215.22330`（MSIX `26.1215.2850.0`）的离线检测和补丁生成。组件读取官方按钮现有的 `usage` 属性，重置卡明细通过客户端自身的只读查询加载。测试副本安装方式见 [Windows 安装说明](../README.md)。
 
 本机测试入口（先保存并退出当前桌面客户端，脚本不会替你终止进程）：
 
@@ -38,7 +38,7 @@ powershell -NoProfile -File windows/patch/Start-SidebarTest.ps1
 
 本机 Store 包是 `OpenAI.Codex_26.1103.3517.0_x64__2p2nqsd0c76g0`，包内应用版本为 `26.1103.31037`，两种版本号不同。
 
-`ChatGPT.exe` 内嵌了 `resources/app.asar` 的头部 SHA256 校验值。修改界面资源后，必须同步更新此记录，否则不是可用的匹配资源。工具保留完整性校验本身，不关闭校验开关。
+`ChatGPT.exe` 内嵌资源归档的头部 SHA256 校验值。独立归档布局包含 `resources/app.asar` 和 `resources/webview.asar` 两条记录。补丁生成时同步更新对应记录并保留完整性校验。
 
 但更新这个记录会改变 EXE，导致原 Authenticode 签名失效。本机已实测：原文件签名 `Valid`，离线补丁副本 `HashMismatch`。不能把它当成官方签名插件发布或覆盖安装。
 

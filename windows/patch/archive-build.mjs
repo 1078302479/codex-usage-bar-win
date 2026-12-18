@@ -59,27 +59,34 @@ export async function buildArchive(source, destination, target, replacement, add
   } finally { await archive.close(); }
 }
 
-function embeddedHeaderHashOffset(executable, beforeHash) {
-  const before = Buffer.from(`[{"file":"resources\\\\app.asar","alg":"SHA256","value":"${beforeHash}"}]`);
+function embeddedHeaderHashOffset(executable, beforeHash, webviewHash) {
+  const records = [{ file: 'resources\\app.asar', alg: 'SHA256', value: beforeHash }];
+  if (webviewHash) records.push({ file: 'resources\\webview.asar', alg: 'SHA256', value: webviewHash });
+  const before = Buffer.from(JSON.stringify(records));
   const at = executable.indexOf(before);
   if (at < 0 || executable.indexOf(before, at + 1) >= 0) throw new Error('Unsupported executable integrity record');
-  return at + before.indexOf(beforeHash);
+  return { at, before };
 }
 
-export async function checkExecutableIntegrity(source, headerHash) {
-  embeddedHeaderHashOffset(await readFile(source), headerHash);
+export async function checkExecutableIntegrity(source, headerHash, webviewHash) {
+  embeddedHeaderHashOffset(await readFile(source), headerHash, webviewHash);
 }
 
-export function updateEmbeddedHeaderHash(executable, beforeHash, afterHash) {
-  const hashAt = embeddedHeaderHashOffset(executable, beforeHash);
+export function updateEmbeddedHeaderHash(executable, beforeHash, afterHash, webview) {
+  const { at, before } = embeddedHeaderHashOffset(executable, beforeHash, webview?.beforeHeaderSha256);
+  const records = JSON.parse(before.toString());
+  records[0].value = afterHash;
+  if (webview) records[1].value = webview.afterHeaderSha256;
+  const updated = Buffer.from(JSON.stringify(records));
+  if (updated.length !== before.length) throw new Error('Invalid executable integrity hash length');
   const result = Buffer.from(executable);
-  result.write(afterHash, hashAt, 64, 'ascii');
+  updated.copy(result, at);
   return result;
 }
 
-export async function buildExecutable(source, destination, beforeHash, afterHash) {
+export async function buildExecutable(source, destination, beforeHash, afterHash, webview) {
   const original = await readFile(source);
-  const patched = updateEmbeddedHeaderHash(original, beforeHash, afterHash);
+  const patched = updateEmbeddedHeaderHash(original, beforeHash, afterHash, webview);
   await writeFile(destination, patched, { flag: 'wx' });
   return { beforeSha256: sha256(original), afterSha256: sha256(patched) };
 }

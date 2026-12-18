@@ -11,11 +11,36 @@ import { buildArchive, buildExecutable, checkExecutableIntegrity, hashFile } fro
 import { discoverPinSupport } from './pin-adapter.mjs';
 
 const FILES = ['resources/app.asar', 'ChatGPT.exe'];
+const WEBVIEW = 'resources/webview.asar';
 const MANIFEST = 'usagebar-patch.json';
 
 async function writeJson(path, value) {
   const { writeFile } = await import('node:fs/promises');
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx' });
+}
+
+async function withClientArchive(app, inspect) {
+  const main = await openAsar(join(app, FILES[0]));
+  let webview;
+  try {
+    if (main.entries.has('webview/index.html')) return await inspect(main);
+    try { webview = await openAsar(join(app, WEBVIEW)); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return await inspect(main);
+    }
+    const entries = new Map(main.entries);
+    for (const [path, entry] of webview.entries) {
+      if (!path.startsWith('webview/') || entries.has(path)) throw new Error('Unexpected split renderer archive layout');
+      entries.set(path, entry);
+    }
+    return await inspect({
+      ...main, entries,
+      read: path => webview.entries.has(path) ? webview.read(path) : main.read(path),
+    }, sha256(webview.headerBytes));
+  } finally {
+    try { await webview?.close(); } finally { await main.close(); }
+  }
 }
 
 async function preparePatch(archive, display) {
@@ -37,13 +62,12 @@ export async function checkCompatibility(appDirectory) {
   let clientVersion = null;
   try {
     const app = await realpath(appDirectory);
-    const archive = await openAsar(join(app, FILES[0]));
-    let patch;
-    try {
+    const patch = await withClientArchive(app, async (archive, webviewHash) => {
       clientVersion = await readCodexVersion(archive);
-      patch = await preparePatch(archive, null);
-    } finally { await archive.close(); }
-    await checkExecutableIntegrity(join(app, FILES[1]), patch.sourceHeaderSha256);
+      const prepared = await preparePatch(archive, null);
+      await checkExecutableIntegrity(join(app, FILES[1]), prepared.sourceHeaderSha256, webviewHash);
+      return prepared;
+    });
     const resetCredits = Boolean(patch.adapter.resetCredits);
     const pin = Boolean(patch.pin);
     return { status: resetCredits && pin ? 'compatible' : 'partial', clientVersion, resetCredits, pin };
@@ -60,19 +84,41 @@ export async function stagePatch(appDirectory, outputDirectory, display = null) 
   if (output.toLowerCase().startsWith(app.toLowerCase() + '\\') || output === app) throw new Error('Stage must be outside the app');
   await mkdir(output, { recursive: false });
   await mkdir(join(output, 'resources'));
-  const archivePath = join(app, FILES[0]);
-  const archive = await openAsar(archivePath);
-  let patch;
-  try { patch = await preparePatch(archive, display); }
-  finally { await archive.close(); }
-  const { adapter, pin, transformed, sourceHeaderSha256 } = patch;
-  const beforeArchiveHash = await hashFile(archivePath);
-  const additional = pin ? [[pin.path, Buffer.from(pin.transformed)]] : [];
-  const headers = await buildArchive(archivePath, join(output, FILES[0]), adapter.target, Buffer.from(transformed), additional);
-  if (headers.beforeHeaderSha256 !== sourceHeaderSha256) throw new Error('Client changed after analysis; discard this stage');
-  const exe = await buildExecutable(join(app, FILES[1]), join(output, FILES[1]), headers.beforeHeaderSha256, headers.afterHeaderSha256);
-  // Detect an update of the original client during preparation.
-  if (await hashFile(archivePath) !== beforeArchiveHash) throw new Error('Client changed while staging; discard this stage');
+  const patch = await withClientArchive(app, async (archive, webviewHash) => ({
+    ...await preparePatch(archive, display), webviewHash,
+  }));
+  const { adapter, pin, transformed, sourceHeaderSha256, webviewHash } = patch;
+  const paths = webviewHash ? [FILES[0], WEBVIEW] : [FILES[0]];
+  const files = {};
+  for (const file of paths) files[file] = { before: await hashFile(join(app, file)) };
+  const renderer = [adapter.target, Buffer.from(transformed)];
+  const mainReplacements = pin ? [[pin.path, Buffer.from(pin.transformed)]] : [];
+  if (!webviewHash) mainReplacements.unshift(renderer);
+  const headers = {};
+  for (const file of paths) {
+    const source = join(app, file), destination = join(output, file);
+    const [first, ...additional] = file === WEBVIEW ? [renderer] : mainReplacements;
+    const expected = file === WEBVIEW ? webviewHash : sourceHeaderSha256;
+    if (first) headers[file] = await buildArchive(source, destination, ...first, additional);
+    else {
+      const unchanged = await openAsar(source);
+      try {
+        const hash = sha256(unchanged.headerBytes);
+        headers[file] = { beforeHeaderSha256: hash, afterHeaderSha256: hash };
+        await copyFile(source, destination, constants.COPYFILE_EXCL);
+      } finally { await unchanged.close(); }
+    }
+    if (headers[file].beforeHeaderSha256 !== expected) throw new Error('Client changed after analysis; discard this stage');
+    files[file].after = await hashFile(destination);
+    if (!first && files[file].before !== files[file].after) throw new Error('Copied archive verification failed');
+  }
+  const mainHeaders = headers[FILES[0]];
+  const exe = await buildExecutable(join(app, FILES[1]), join(output, FILES[1]),
+    mainHeaders.beforeHeaderSha256, mainHeaders.afterHeaderSha256, headers[WEBVIEW]);
+  for (const file of paths) {
+    if (await hashFile(join(app, file)) !== files[file].before) throw new Error('Client changed while staging; discard this stage');
+  }
+  files[FILES[1]] = { before: exe.beforeSha256, after: exe.afterSha256 };
   const manifest = { schema: 1, profile: adapter.id, clientVersion: adapter.version,
     createdAt: new Date().toISOString(), targetAsset: adapter.target,
     sourceSha256: adapter.sourceSha256, adaptation: 'AST-validated native rail structure',
@@ -81,10 +127,7 @@ export async function stagePatch(appDirectory, outputDirectory, display = null) 
     pinSupported: Boolean(pin),
     signatureImpact: 'Changing the embedded ASAR header hash invalidates ChatGPT.exe Authenticode signature. Integrity validation stays enabled.',
     activation: 'Offline stage only. No installed client files have been modified.',
-    files: {
-      [FILES[0]]: { before: beforeArchiveHash, after: await hashFile(join(output, FILES[0])) },
-      [FILES[1]]: { before: exe.beforeSha256, after: exe.afterSha256 },
-    }, ...headers };
+    files, ...mainHeaders };
   await writeJson(join(output, MANIFEST), manifest);
   return manifest;
 }
@@ -95,16 +138,18 @@ export async function loadManifest(directory) {
   const structural = value.profile === AUTO_ADAPTER && /^[A-Za-z0-9._-]{1,80}$/.test(value.clientVersion)
     && /^[a-f0-9]{64}$/.test(value.sourceSha256)
     && /^webview\/[A-Za-z0-9_./-]+\.m?js$/.test(value.targetAsset) && !value.targetAsset.includes('..');
+  const paths = structural && Object.hasOwn(value.files ?? {}, WEBVIEW) ? [...FILES, WEBVIEW] : FILES;
   if (value.schema !== 1 || !(legacy || structural)
-      || Object.keys(value.files ?? {}).sort().join('|') !== [...FILES].sort().join('|')
-      || FILES.some(file => !/^[a-f0-9]{64}$/.test(value.files[file]?.before)
+      || Object.keys(value.files ?? {}).sort().join('|') !== [...paths].sort().join('|')
+      || paths.some(file => !/^[a-f0-9]{64}$/.test(value.files[file]?.before)
         || !/^[a-f0-9]{64}$/.test(value.files[file]?.after))) throw new Error('Invalid patch manifest');
   return value;
 }
 
 export async function checkFiles(root, manifest, state) {
   const directory = await realpath(root);
-  for (const file of FILES) {
+  const paths = Object.hasOwn(manifest.files, WEBVIEW) ? [...FILES, WEBVIEW] : FILES;
+  for (const file of paths) {
     const path = await realpath(join(directory, file));
     const expected = resolve(directory, file);
     if (path.toLowerCase() !== expected.toLowerCase()) throw new Error('Linked targets are not supported');
@@ -137,18 +182,20 @@ export async function activatePatch(appDirectory, stageDirectory, { restore = fa
   if (/[\\/]WindowsApps[\\/]/i.test(app + '/')) throw new Error('Managed WindowsApps installation is not an activation target. Use a portable copy.');
   const stage = await realpath(stageDirectory);
   const manifest = await loadManifest(stage);
+  const backupFile = manifest.files[manifest.files[WEBVIEW] ? FILES[1] : FILES[0]];
   const backupId = manifest.profile === AUTO_ADAPTER
-    ? `structural-${manifest.files['resources/app.asar'].before.slice(0, 12)}-${manifest.files['resources/app.asar'].after.slice(0, 12)}` : PROFILE.id;
+    ? `structural-${backupFile.before.slice(0, 12)}-${backupFile.after.slice(0, 12)}` : PROFILE.id;
   let backup = join(app, '.usagebar-backup', backupId);
   if (restore && manifest.profile === AUTO_ADAPTER) {
     try { await stat(backup); } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (error.code !== 'ENOENT' || manifest.files[WEBVIEW]) throw error;
       // Read older backups made before per-patch backup directories existed.
       backup = join(app, '.usagebar-backup', `structural-${manifest.files['resources/app.asar'].before.slice(0, 16)}`);
     }
     const saved = await loadManifest(backup);
-    if (FILES.some(file => saved.files[file].before !== manifest.files[file].before
-      || saved.files[file].after !== manifest.files[file].after)) throw new Error('Backup belongs to another patch');
+    if (Object.keys(saved.files).length !== Object.keys(manifest.files).length
+      || Object.keys(manifest.files).some(file => saved.files[file]?.before !== manifest.files[file].before
+        || saved.files[file]?.after !== manifest.files[file].after)) throw new Error('Backup belongs to another patch');
   }
   const lock = await open(join(app, '.usagebar-patch.lock'), 'wx');
   try {
@@ -164,7 +211,7 @@ export async function activatePatch(appDirectory, stageDirectory, { restore = fa
       await mkdir(dirname(backup), { recursive: true });
       await mkdir(backup);
       await mkdir(join(backup, 'resources'));
-      for (const file of FILES) await copyFile(join(app, file), join(backup, file), constants.COPYFILE_EXCL);
+      for (const file of Object.keys(manifest.files)) await copyFile(join(app, file), join(backup, file), constants.COPYFILE_EXCL);
       await checkFiles(backup, manifest, 'before');
       await writeJson(join(backup, MANIFEST), manifest);
     }
@@ -172,7 +219,7 @@ export async function activatePatch(appDirectory, stageDirectory, { restore = fa
     const previous = restore ? stage : backup;
     const changed = [];
     try {
-      for (const file of FILES) {
+      for (const file of Object.keys(manifest.files)) {
         await replace(join(source, file), join(app, file));
         changed.push(file);
       }
@@ -190,12 +237,11 @@ async function main() {
   const [command, app, directory] = process.argv.slice(2);
   if (command === 'compatibility' && app) return checkCompatibility(app);
   if (command === 'analyze' && app) {
-    const archive = await openAsar(join(await realpath(app), 'resources/app.asar'));
-    try {
+    return withClientArchive(await realpath(app), async archive => {
       const { source, ...report } = await discoverAdapter(archive);
       transformAuto(source, report.analysis, report.resetCredits);
       return { rendererCompatible: true, binaryIntegrityRecord: 'Checked separately during staging', ...report };
-    } finally { await archive.close(); }
+    });
   }
   if (!app || !directory || !['stage', 'check', 'verify', 'apply', 'restore'].includes(command)) {
     throw new Error('Usage: node windows/patch/manage.mjs analyze|compatibility <app-directory> OR stage|check|verify|apply|restore <app-directory> <stage-directory>');

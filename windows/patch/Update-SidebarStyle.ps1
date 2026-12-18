@@ -33,7 +33,12 @@ try {
     Invoke-PatchManager 'verify' $PreviousStage
     $oldManifest = Get-Content -LiteralPath (Join-Path $PreviousStage 'usagebar-patch.json') -Raw | ConvertFrom-Json
     $newManifest = Get-Content -LiteralPath (Join-Path $NewStage 'usagebar-patch.json') -Raw | ConvertFrom-Json
-    foreach ($relative in @('resources/app.asar', 'ChatGPT.exe')) {
+    $oldFiles = @($oldManifest.files.PSObject.Properties.Name)
+    $newFiles = @($newManifest.files.PSObject.Properties.Name)
+    if (Compare-Object -ReferenceObject $oldFiles -DifferenceObject $newFiles) {
+        throw 'Style update requires the same underlying client layout.'
+    }
+    foreach ($relative in $oldFiles) {
         if ($oldManifest.files.$relative.before -ne $newManifest.files.$relative.before) {
             throw 'Style update requires the same underlying client version.'
         }

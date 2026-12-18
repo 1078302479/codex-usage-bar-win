@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { analyzeRenderer, discoverAdapter, transformAuto, AUTO_ADAPTER } from '../patch/auto-adapter.mjs';
 import { encodeHeader } from '../patch/archive-build.mjs';
 import { openAsar, sha256 } from '../patch/asar.mjs';
-import { checkCompatibility } from '../patch/manage.mjs';
+import { activatePatch, checkCompatibility, checkFiles, stagePatch } from '../patch/manage.mjs';
 
 // Synthetic compiled module. These are our fixtures, not copied client code.
 function renderer({ component = 'rail', react = 'React', jsx = 'view', tooltip = 'help', usage = 'snapshot' } = {}) {
@@ -84,6 +84,48 @@ function archiveFixture(files, version = '99.12.34') {
     return Buffer.from(name === 'package.json' ? JSON.stringify({ productName: 'Codex', version }) : files[name]);
   } };
 }
+
+test('split renderer stages, activates and restores both archive integrity records', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'usagebar-split-'));
+  t.after(() => rm(root, { recursive: true }));
+  const app = join(root, 'app'), stage = join(root, 'stage');
+  await mkdir(join(app, 'resources'), { recursive: true });
+  const pkg = Buffer.from(JSON.stringify({ productName: 'Codex', version: '99.12.34' }));
+  const rail = Buffer.from(renderer()
+    .replace('AmbientUsageRailMenu', 'AmbientUsageSidebarMenu')
+    .replace('let {usage:snapshot}=input;', 'let {usage:snapshot,footer}=input;let side=footer?"top":"right";')
+    .replaceAll("side:'right'", 'side'));
+  const records = [];
+  for (const [name, files, bytes] of [
+    ['app.asar', { 'package.json': { offset: '0', size: pkg.length } }, pkg],
+    ['webview.asar', { webview: { files: { 'rail.js': { offset: '0', size: rail.length } } } }, rail],
+  ]) {
+    const path = join(app, 'resources', name);
+    await writeFile(path, Buffer.concat([encodeHeader({ files }), bytes]));
+    const archive = await openAsar(path);
+    try {
+      records.push({ file: 'resources\\' + name, alg: 'SHA256', value: sha256(archive.headerBytes) });
+    } finally { await archive.close(); }
+  }
+  const exe = join(app, 'ChatGPT.exe');
+  await writeFile(exe, JSON.stringify(records));
+  assert.equal((await checkCompatibility(app)).status, 'partial');
+  const manifest = await stagePatch(app, stage);
+  const processGuard = () => {};
+  await activatePatch(app, stage, { processGuard });
+  await checkFiles(app, manifest, 'after');
+  const patched = await openAsar(join(app, 'resources', 'webview.asar'));
+  try {
+    const patchedSource = (await patched.read('webview/rail.js')).toString();
+    assert.match(patchedSource, /footer\?__usagebarOriginal:/);
+    assert.match(patchedSource, /data-usagebar-wrapper/);
+    assert.deepEqual(JSON.parse(await readFile(exe, 'utf8')), [
+      records[0], { ...records[1], value: sha256(patched.headerBytes) },
+    ]);
+  } finally { await patched.close(); }
+  await activatePatch(app, stage, { processGuard, restore: true });
+  await checkFiles(app, manifest, 'before');
+});
 
 test('discover accepts a new version and changed asset path using verified structure', async () => {
   const path = 'webview/new-assets/new-name.mjs';

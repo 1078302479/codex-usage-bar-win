@@ -211,9 +211,9 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
       .filter(window => window.index === 0 ? showShort : showWeekly);
     const text = window => window.remaining === null || window.expired ? '--'
       : `${window.remaining}%${data.stale ? '*' : ''}`;
-    const tone = (window, index) => window.remaining !== null && window.remaining <= 5 ? '#c94545'
-      : window.remaining !== null && window.remaining <= 20 ? '#a47518'
-        : index === 0 ? '#478562' : '#6989ae';
+    const tone = (window, index) => window.remaining !== null && window.remaining <= 5 ? 'rgb(201 69 69)'
+      : window.remaining !== null && window.remaining <= 20 ? 'rgb(175 119 17)'
+        : index === 0 ? 'light-dark(rgb(6 150 126),rgb(73 216 188))' : 'light-dark(rgb(50 95 237),rgb(138 170 255))';
     const resetParts = window => {
       if (window.expired) return ['已到重置时间，等待客户端更新'];
       if (!window.resetsAt) return ['重置时间未知'];
@@ -224,16 +224,17 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
         : `${Math.floor(minutes / 60)}小时${minutes % 60}分`;
       return [`重置于 ${date}`, `还剩${remaining}`];
     };
-    const details = h('div', { 'data-usagebar-quota-panel': '', className: 'px-row-x py-row-y text-sm text-default text-start',
+    const details = h('div', { 'data-usagebar-quota-panel': '', className: 'text-sm text-default text-start',
+      style: { padding: '17px 21px 20px', boxSizing: 'border-box', width: '100%' },
       children: [h('div', { key: 'heading', className: 'mb-4 flex items-center justify-between gap-3',
         style: pinned ? { appRegion: 'drag', cursor: 'move' } : undefined, children: [
-        h('span', { key: 'title', id: 'usagebar-quota-heading', className: 'font-medium', children: hasQuota ? 'Codex 剩余额度' : 'Codex 重置卡' }),
+        h('span', { key: 'title', id: 'usagebar-quota-heading', style: { fontSize: 16, fontWeight: 600 }, children: hasQuota ? '剩余额度' : '额度重置' }),
         h('div', { key: 'actions', className: 'flex items-center gap-2', children: [
           showResetTimes || (!pinned && showCredits) ? h('span', { key: 'zone', className: 'text-xs text-secondary', children: '北京时间' }) : null,
           pin && hasQuota ? h('button', { key: 'pin', type: 'button', title: pinned ? '取消置顶并关闭' : '置顶额度弹框',
             'aria-label': pinned ? '取消置顶并关闭' : '置顶额度弹框', 'aria-pressed': Boolean(pinned),
             className: 'shrink-0 rounded-lg p-1 text-secondary hover:bg-surface-secondary',
-            style: { appRegion: 'no-drag', cursor: 'pointer' }, onClick: togglePin,
+            style: { appRegion: 'no-drag', cursor: 'pointer', padding: 7, color: pinned ? tone({}, 1) : undefined }, onClick: togglePin,
             children: h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: pinned ? 'currentColor' : 'none',
               stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
               children: h('path', { d: 'M16 9V4l1-1H7l1 1v5l-3 3v2h14v-2l-3-3ZM12 14v7' }) }) }) : null,
@@ -245,11 +246,15 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
           'data-usagebar-last-quota': index === windows.length - 1 ? '' : undefined,
           className: pinned && index === windows.length - 1 ? undefined : 'mb-4', children: [
           h('div', { key: 'row', className: 'mb-1.5 flex items-center justify-between gap-3', children: [
-            h('span', { key: 'label', children: `${window.label}额度` }),
-            h('span', { key: 'remaining', className: 'font-medium tabular-nums', children: text(window) }),
+            h('span', { key: 'label', style: { fontWeight: 550 }, children: [
+              h('i', { key: 'dot', style: { display: 'inline-block', width: 8, height: 8, marginRight: 8, borderRadius: 3, background: tone(window, window.index) } }),
+              (window.label === '5h' ? '5 小时' : window.label === '周' ? '每周' : window.label) + '额度'] }),
+            h('span', { key: 'remaining', style: { fontSize: 23, lineHeight: 1.2, fontWeight: 650 }, className: 'font-medium tabular-nums', children: text(window) }),
           ] }),
-          window.remaining !== null && !window.expired ? h('div', { key: 'track', className: 'mb-1.5 h-1 overflow-hidden rounded-full bg-surface-secondary', children:
-            h('div', { className: 'h-full rounded-full bg-text', style: { width: `${window.remaining}%` } }) }) : null,
+          window.remaining !== null && !window.expired ? h('div', { key: 'track', className: 'bg-surface-secondary',
+            style: { height: 10, margin: '8px 0', borderRadius: 3, overflow: 'hidden',
+              maskImage: 'repeating-linear-gradient(90deg, black 0 calc(4% - 2px), transparent calc(4% - 2px) 4%)' }, children:
+            h('div', { className: 'h-full bg-text', style: { background: tone(window, window.index), width: `${window.remaining}%` } }) }) : null,
           showResetTimes ? h('div', { key: 'reset', className: 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-secondary leading-relaxed',
             children: resetParts(window).map((part, index) => h('span', { key: index, style: { whiteSpace: 'nowrap' }, children: part })) }) : null,
         ] })),
@@ -274,7 +279,7 @@ export function createSidebarQuota(React, jsx, Popover, model, loadResetCreditsH
     const menu = h(Popover, { triggerButton: trigger, open: !pinned && open, disabled: Boolean(pinned),
       onOpenChange: value => { if (!pinWindow.current) setOpen(value); }, openOnHover: true, modal: false,
       align: 'end', side: 'right', contentWidth: 'menuReadout', size: 'compact', surface: 'menu',
-      contentStyle: { width: 'max-content', maxWidth: 'min(400px, calc(100vw - 88px), var(--radix-dropdown-menu-content-available-width, 400px))' },
+      contentStyle: { width: 350, padding: 0, borderRadius: 19, overflowY: 'auto', maxHeight: 'calc(100vh - 24px)', maxWidth: 'min(400px, calc(100vw - 88px), var(--radix-dropdown-menu-content-available-width, 400px))' },
       contentRole: 'dialog', contentAriaLabelledBy: 'usagebar-quota-heading',
       onOpenAutoFocus: event => event.preventDefault(),
       children: details,

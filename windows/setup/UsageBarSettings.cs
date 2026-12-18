@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-internal sealed class UsageBarSettings : Form
+internal sealed partial class UsageBarSettings : Form
 {
     private static readonly Color Canvas = SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(244, 247, 252);
     private static readonly Color Card = SystemColors.Window;
@@ -78,18 +78,22 @@ internal sealed class UsageBarSettings : Form
             Rectangle workArea = Screen.FromPoint(Cursor.Position).WorkingArea;
             Action<Rectangle> resize = area =>
             {
-                var size = body.GetPreferredSize(Size.Empty);
-                int frameWidth = Width - ClientSize.Width;
-                int frameHeight = Height - ClientSize.Height;
-                ClientSize = new Size(
-                    Math.Min(size.Width + Padding.Horizontal + SystemInformation.VerticalScrollBarWidth, area.Width - frameWidth),
-                    Math.Min(size.Height + Padding.Vertical, area.Height - frameHeight));
+                var size = body.GetPreferredSize(new Size(int.MaxValue, int.MaxValue));
+                size.Width = Math.Max(size.Width, display.MinimumSize.Width);
+                var content = new Size(size.Width + Padding.Horizontal, size.Height + Padding.Vertical);
+                var window = SizeFromClientSize(content);
+                if (window.Height > area.Height) window.Width += SystemInformation.VerticalScrollBarWidth;
+                if (window.Width > area.Width) window.Height += SystemInformation.HorizontalScrollBarHeight;
+                window = new Size(Math.Min(window.Width, area.Width), Math.Min(window.Height, area.Height));
+                AutoScrollMinSize = content;
+                if (Size != window) Size = window;
             };
             resize(workArea);
             Location = new Point(workArea.Left + (workArea.Width - Width) / 2,
                 workArea.Top + (workArea.Height - Height) / 2);
             body.SizeChanged += (control, change) =>
             {
+                if (!body.Visible) return;
                 Rectangle currentArea = Screen.FromControl(this).WorkingArea;
                 resize(currentArea);
                 Location = new Point(Math.Max(currentArea.Left, Math.Min(Left, currentArea.Right - Width)),
@@ -98,7 +102,11 @@ internal sealed class UsageBarSettings : Form
         };
 
         download.Enabled = false;
-        Shown += async (sender, args) => await RefreshCompatibility();
+        Shown += async (sender, args) =>
+        {
+            if (!SystemInformation.HighContrast) await OpenSettingsPage(body);
+            if (!IsDisposed) await RefreshCompatibility();
+        };
         recheckCompatibility.Click += async (sender, args) => await RefreshCompatibility();
         check.Click += async (sender, args) => await CheckUpdate();
         download.Click += async (sender, args) => await DownloadUpdate();
@@ -111,14 +119,16 @@ internal sealed class UsageBarSettings : Form
             saveStatus.Text = "已恢复默认选项，点击「保存设置」应用。";
         };
         save.Click += async (sender, args) => await Save();
-        restart.Click += async (sender, args) =>
-        {
-            if (saving || downloading) return;
-            SetSaving(true);
-            try { await RestartAndReport(); }
-            finally { SetSaving(false); }
-        };
+        restart.Click += async (sender, args) => await Restart();
         SetControls(CodexUsageBar.ReadPreferences());
+    }
+
+    private async Task Restart()
+    {
+        if (saving || downloading) return;
+        SetSaving(true);
+        try { await RestartAndReport(); }
+        finally { SetSaving(false); }
     }
 
     private static Label TextLabel(string text)

@@ -111,3 +111,26 @@ test('native credit hook loads lazily, rejects old cached rows and contains chun
     async () => { throw new Error('chunk failed'); }, View);
   assert.equal((await load()).default({ usage, now }).props.failed, true);
 });
+
+test('compact credit header keeps the deadline, settings shortcut and retry action', () => {
+  let expanded = false;
+  let uses = 0;
+  const View = createResetCreditView({ useState: () => [expanded, next => { expanded = next; }] },
+    { jsx: (type, props) => ({ type, props }) }, resetCreditPresentation);
+  const render = extra => View({ now, response: { available_count: 1, credits: [card('one', 2)] },
+    onUseReset: () => uses++, ...extra }).props.children.filter(Boolean);
+  const folded = render();
+  assert.match(JSON.stringify(folded), /3天内到期 1 张/);
+  assert.match(JSON.stringify(folded), /2小时/);
+  const [toggle, use] = folded[0].props.children;
+  assert.equal(toggle.props['aria-expanded'], false);
+  use.props.onClick();
+  toggle.props.onClick();
+  const row = render().find(node => node.props.key === 'cards').props.children[0];
+  row.props.children[1].props.onClick();
+  assert.equal(uses, 2);
+  let retried = false;
+  render({ response: null, failed: true, onRetry: () => { retried = true; } })
+    .find(node => node.props.key === 'retry').props.onClick();
+  assert.ok(retried);
+});
