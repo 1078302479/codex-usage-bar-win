@@ -4,9 +4,9 @@
 
 See your **remaining 5-hour and weekly quotas** in the Codex sidebar. Hover for reset countdowns and expiring credits, or pin a compact window above other apps.
 
-**[Download for Windows 11 x64 · v0.1.12](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)** · [Prerelease notes and SHA-256](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
+**[Download for Windows 11 x64](https://github.com/1078302479/codex-usage-bar-win/releases)** · Find the installer and SHA-256 checksum under **Assets** in the newest release.
 
-> **Upgrading from v0.1.11 or earlier?** Install v0.1.12 manually once. Older versions still check the original repository. Starting with this release, automatic checks, manual checks and downloads all use this repository.
+> **Upgrading from v0.1.11 or earlier?** Install the newest version manually once. Older versions still check the original repository. Starting with v0.1.12, automatic checks, manual checks and downloads all use this repository.
 
 ![Settings preview with sidebar options, quota bars and reset credits](docs/images/windows/settings.png)
 

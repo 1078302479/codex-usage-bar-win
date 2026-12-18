@@ -11,14 +11,14 @@ Source builds embed the settings page using WebView2. The preview uses sample da
 ## Install
 
 1. Install the official Microsoft Store edition of Codex on Windows 11 x64.
-2. Download and run [CodexUsageBar-Windows-x64-Setup.exe](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe).
+2. Open [Windows releases](https://github.com/1078302479/codex-usage-bar-win/releases), download `CodexUsageBar-Windows-x64-Setup.exe` from **Assets** in the newest release and run it.
 3. Save your work and exit Codex, then open **Codex UsageBar** from the desktop or Start menu.
 
 Setup includes Node.js and dependencies. Leave several GB free for the locally generated client copy. Setup is unsigned and checks the Store client for compatibility. It was tested with internal build `26.1103.31037` in Store package `26.1103.3517.0`.
 
 Starting with v0.1.2, setup and shortcuts use the project's Windows launcher. The setup wizard explains the effect on the local client's original signature. [Signing and antivirus review notes in Chinese](setup/Security.md)
 
-Starting with v0.1.1, the desktop and Start menu shortcuts check GitHub for Windows updates in the background after launch. Confirm the prompt to download the update, verify its SHA-256 checksum, and open the setup wizard. Save your work and exit Codex UsageBar before installing. Install v0.1.12 manually once to switch from v0.1.11 or earlier to this repository’s update channel.
+Starting with v0.1.1, the desktop and Start menu shortcuts check GitHub for Windows updates in the background after launch. Confirm the prompt to download the update, verify its SHA-256 checksum, and open the setup wizard. Save your work and exit Codex UsageBar before installing. Install the newest version manually once to switch from v0.1.11 or earlier to this repository’s update channel.
 
 Rerun setup after a Store client update to rebuild the local copy. Use **Settings → Apps → Installed apps → Codex UsageBar (Windows)** to uninstall. For installation failures, see `%LOCALAPPDATA%\CodexUsageBar-setup.log`.
 
@@ -70,7 +70,7 @@ Run the automated checks with `pnpm --dir windows test`.
 
 ## Build and install the local test version
 
-Download the public prerelease from GitHub. Use the commands below to build from a local checkout. [Windows v0.1.12 release](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
+Download a build from [Windows releases](https://github.com/1078302479/codex-usage-bar-win/releases) or use the commands below to build from a local checkout.
 
 Install Inno Setup 6.7.4, then run these commands from the repository root.
 

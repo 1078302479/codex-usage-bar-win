@@ -4,9 +4,9 @@
 
 在 Codex 左侧栏直接查看 **5 小时和每周剩余额度**。悬停查看重置倒计时和重置卡到期时间，点击图钉就能在切换应用后继续查看额度。
 
-**[下载 Windows 11 x64 安装包 · v0.1.12](https://github.com/1078302479/codex-usage-bar-win/releases/download/windows-v0.1.12/CodexUsageBar-Windows-x64-Setup.exe)** · [预发布说明与 SHA-256](https://github.com/1078302479/codex-usage-bar-win/releases/tag/windows-v0.1.12)
+**[下载 Windows 11 x64 版](https://github.com/1078302479/codex-usage-bar-win/releases)** · 在最新版本的 **Assets** 下下载安装包和 SHA-256 校验文件。
 
-> **从 v0.1.11 或更早版本升级？** 请手动安装一次 v0.1.12。旧版仍检查原仓库，从本版开始，自动检查、手动检查和安装包下载都使用当前仓库。
+> **从 v0.1.11 或更早版本升级？** 请手动安装一次最新版。旧版仍检查原仓库，从 v0.1.12 起，自动检查、手动检查和安装包下载都使用当前仓库。
 
 ![偏好设置中的侧栏开关、额度弹框和重置卡示例](docs/images/windows/settings.png)
 
